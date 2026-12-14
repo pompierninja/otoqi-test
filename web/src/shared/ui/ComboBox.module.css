@@ -1,0 +1,89 @@
+/* TextField's label, box and leading icon, with a caret that opens the list. */
+.field {
+  composes: field from './Field.module.css';
+}
+
+.label {
+  composes: label from './Field.module.css';
+}
+
+.control {
+  composes: control from './Field.module.css';
+}
+
+/* Holds an icon or a flag, centred over the input's start padding. */
+.icon {
+  composes: icon from './Field.module.css';
+  display: inline-flex;
+  block-size: fit-content;
+}
+
+.input {
+  composes: box from './Field.module.css';
+  padding-inline-end: var(--adorned-padding);
+  text-overflow: ellipsis;
+}
+
+/* Over the input's end padding; the input keeps the focus when it is pressed. */
+.trigger {
+  composes: adornment from './Field.module.css';
+  inset-inline-end: var(--space-2);
+  display: grid;
+  place-items: center;
+  inline-size: var(--trigger-size);
+  block-size: var(--trigger-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--input-radius);
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background-color var(--duration-fast);
+}
+
+.trigger[data-hovered] {
+  background: var(--grey-50);
+}
+
+.popover {
+  inline-size: var(--trigger-width);
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: var(--border-width) solid var(--grey-100);
+  border-radius: var(--popover-radius);
+  background: var(--white);
+  box-shadow: var(--shadow-popover);
+}
+
+/* It eases out of the field it belongs to, and fades when it closes. */
+.popover[data-entering] {
+  animation: open var(--duration-fast) var(--ease-out);
+}
+
+.popover[data-exiting] {
+  animation: close var(--duration-fast) var(--ease-out) forwards;
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
+}
+
+@keyframes close {
+  to {
+    opacity: 0;
+  }
+}
+
+.listBox {
+  display: grid;
+  outline: none;
+}
+
+.noMatch {
+  padding: var(--space-2) var(--space-3);
+  color: var(--grey-700);
+  font-size: var(--text-sm);
+}

@@ -1,7 +1,8 @@
 import { GlobeHemisphereEastIcon, PulseIcon } from '@phosphor-icons/react';
-import type { ChangeEvent } from 'react';
+import type { Key } from 'react-aria-components';
 import { Button } from '../../../shared/ui/Button';
-import { Select } from '../../../shared/ui/Select';
+import { ComboBox } from '../../../shared/ui/ComboBox';
+import { ComboBoxItem } from '../../../shared/ui/ComboBoxItem';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
 import { countryName } from '../helpers/countryName';
 import { findOption } from '../helpers/findOption';
@@ -10,19 +11,21 @@ import { TRANSPORT_STATUSES } from '../transports.constants';
 import { STATUS_LABEL, TRANSPORTS_COPY } from '../transports.copy';
 import { Country } from '../types/country';
 import type { FilterBarProps } from '../types/filterBarProps';
+import { CountryFlag } from './CountryFlag';
 import styles from './FilterBar.module.css';
+import { StatusBadge } from './StatusBadge';
 
 const COUNTRIES = Object.values(Country);
-// "All" matches no status and no country, so its filter is left undefined.
-const ALL = '';
+// "All" is no status and no country: choosing it leaves the filter undefined.
+const ALL = 'all';
 
 export function FilterBar({ filters, onChange }: FilterBarProps) {
-  function handleStatusChange(event: ChangeEvent<HTMLSelectElement>): void {
-    onChange({ ...filters, status: findOption(TRANSPORT_STATUSES, event.target.value) });
+  function handleStatusChange(key: Key): void {
+    onChange({ ...filters, status: findOption(TRANSPORT_STATUSES, String(key)) });
   }
 
-  function handleCountryChange(event: ChangeEvent<HTMLSelectElement>): void {
-    onChange({ ...filters, country: findOption(COUNTRIES, event.target.value) });
+  function handleCountryChange(key: Key): void {
+    onChange({ ...filters, country: findOption(COUNTRIES, String(key)) });
   }
 
   function handleReset(): void {
@@ -32,34 +35,45 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
   return (
     <div className={styles.bar}>
       <div className={styles.filter}>
-        <Select
+        <ComboBox
           label={TRANSPORTS_COPY.statusFilter}
-          icon={PulseIcon}
-          value={filters.status ?? ALL}
-          onChange={handleStatusChange}
+          icon={<PulseIcon />}
+          selectedKey={filters.status ?? ALL}
+          onSelectionChange={handleStatusChange}
         >
-          <option value={ALL}>{TRANSPORTS_COPY.all}</option>
+          <ComboBoxItem id={ALL} textValue={TRANSPORTS_COPY.all}>
+            {TRANSPORTS_COPY.all}
+          </ComboBoxItem>
           {TRANSPORT_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {STATUS_LABEL[status]}
-            </option>
+            <ComboBoxItem key={status} id={status} textValue={STATUS_LABEL[status]}>
+              <StatusBadge status={status} />
+            </ComboBoxItem>
           ))}
-        </Select>
+        </ComboBox>
       </div>
       <div className={styles.filter}>
-        <Select
+        <ComboBox
           label={TRANSPORTS_COPY.countryFilter}
-          icon={GlobeHemisphereEastIcon}
-          value={filters.country ?? ALL}
-          onChange={handleCountryChange}
+          icon={
+            filters.country ? (
+              <CountryFlag country={filters.country} />
+            ) : (
+              <GlobeHemisphereEastIcon />
+            )
+          }
+          selectedKey={filters.country ?? ALL}
+          onSelectionChange={handleCountryChange}
         >
-          <option value={ALL}>{TRANSPORTS_COPY.all}</option>
+          <ComboBoxItem id={ALL} textValue={TRANSPORTS_COPY.all}>
+            {TRANSPORTS_COPY.all}
+          </ComboBoxItem>
           {COUNTRIES.map((country) => (
-            <option key={country} value={country}>
+            <ComboBoxItem key={country} id={country} textValue={countryName(country)}>
+              <CountryFlag country={country} />
               {countryName(country)}
-            </option>
+            </ComboBoxItem>
           ))}
-        </Select>
+        </ComboBox>
       </div>
       <Button
         type="button"

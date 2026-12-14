@@ -1,0 +1,33 @@
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--option-height);
+  padding-inline: var(--space-3);
+  border-radius: var(--input-radius);
+  color: var(--grey-900);
+  outline: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast);
+}
+
+/* Focus stays in the input, so the option under the arrow keys or the pointer is drawn instead. */
+.item[data-focused] {
+  background: var(--grey-50);
+}
+
+.item[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--grey-900);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.item[data-selected] {
+  font-weight: var(--weight-medium);
+}
+
+.check {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--red-500);
+  font-size: var(--icon-size);
+}
