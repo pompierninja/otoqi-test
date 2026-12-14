@@ -216,7 +216,7 @@ plain SQL reviewed before it is committed.
 | API | NestJS 12, ES modules, Express 5 | modules, guards and pipes give auth, permissions and validation clear homes |
 | Data | PostgreSQL 17, Prisma 7 | one readable schema for tables, enums and types; reviewed SQL migrations |
 | Auth | JWT HS256, argon2id, rotating refresh cookie | revocable sessions without new infrastructure |
-| Web | React 19, Vite 8, TanStack Query, CSS Modules on OTOQI's colour tokens, DM Sans, Phosphor icons | two screens; server state is the only hard state |
+| Web | React 19, Vite 8, TanStack Query, CSS Modules on OTOQI's colour tokens, DM Sans, Phosphor icons, React Aria Components | two screens; server state is the only hard state; an accessible combobox for the filters |
 | Tests | Vitest, supertest, Testcontainers, MSW, Playwright | the real app against a real Postgres, the real UI in a real browser |
 | Infra | Cloud Run, Cloud SQL, Secret Manager, Terraform, Netlify | scale to zero, migrations before traffic, infrastructure reviewable and destroyable |
 | CI/CD | GitHub Actions, Workload Identity Federation | checks on every pull request, deploys with no long-lived key |
@@ -264,15 +264,21 @@ does not keep a `Secure` cookie on `http://localhost`, so a reload there signs y
 
 Signed in, you land on the transport list, its total in the title:
 
-- **Filter** by status and country; "Reset" clears both.
+- **Filter** by status and country: type to narrow either list, or pick from it, each country with
+  its flag and each status with its badge. "All" clears one filter, "Reset" both.
 - **Sort** by any column, both ways, from its header. The API sorts, and the list starts in
   scheduled order.
 - **Page** through it fifty transports at a time, with Previous and Next. A new filter or sort
   starts again from the first page.
 - **Dates** show in your own time zone, with its abbreviation: `18 May 2025, 10:00 CEST` in Paris.
 - **Statuses:** the viewer sees a coloured badge. The admin gets a select instead, and a change
-  shows on its row once the API has saved it and the list has been read again; a failed change
-  says why on the row.
+  shows on its row once the API has saved it and the list has been read again: a brief check, the
+  row lighting up, and an announcement for screen readers. A failed change says why on the row.
+- **Feedback:** skeleton rows while the list first loads, a way to reset the filters when nothing
+  matches, an alert with Retry when the API fails, and a notice on the login page when a session
+  has ended.
+
+Every state, at 1280px and 390px, is in [`docs/screenshots/09b`](docs/screenshots/09b).
 - **Freshness:** the list is read again every 30 seconds, so a second window sees a change
   without a reload.
 
@@ -490,7 +496,8 @@ a time, in order, and a pull request never deploys: the federation admits `main`
 Netlify builds the web app on its own, with no token in GitHub: in `web/`, the typecheck, the tests
 and the build, then it publishes `dist/` and forwards `/api/*` to the service, as
 [`netlify.toml`](netlify.toml) says. The files it serves carry a `'self'`-only Content Security
-Policy; the API's responses keep the headers the API sets.
+Policy, whose styles also admit, by its hash, the one stylesheet React Aria injects; the API's
+responses keep the headers the API sets.
 
 ### Rollback
 
@@ -528,7 +535,7 @@ api/                     NestJS API
     ├── common/          what no feature owns: constants, errors, filters, decorators, types
     ├── database/        Prisma service, connection URL, seed
     └── modules/         auth (who you are), authorization (what you may do), transports
-web/                     React app (blocks 7 to 9)
+web/                     React app (blocks 7 to 9b)
 └── src/
     ├── app/             the root: restores the session at boot, then the login page or the shell
     ├── features/        one folder per feature: auth (sign-in, the session in memory, its refresh),
@@ -560,7 +567,7 @@ Built in sixteen blocks, one pull request each, every one reviewed before it is 
 | ✅ | 7 | Web skeleton: OTOQI's look, controls, HTTP client |
 | ✅ | 8 | Web auth: session, refresh, sign-in |
 | ✅ | 9 | Web transports: list, filters, sort, pages, status update |
-| ⏳ | 9b | Polish: feedback states, motion, responsive, accessibility |
+| ✅ | 9b | Polish: feedback states, searchable filters, motion, responsive, accessibility |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
 | ✅ | 11 | Infrastructure: Terraform for Cloud Run, Cloud SQL and secrets |
 | ⏳ | 12 | Delivery: deploy on every push to `main`, Netlify, first release |

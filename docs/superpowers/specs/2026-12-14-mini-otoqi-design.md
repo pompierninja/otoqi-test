@@ -128,7 +128,7 @@ Prettier, `tsc --noEmit`; all in CI.
 | Runtime | Node 24 LTS (`.nvmrc`), TypeScript strict, npm |
 | API | NestJS 12 (ES modules, Express 5), `@nestjs/config`, `class-validator`, `@nestjs/jwt`, `@nestjs/throttler`, `@nestjs/swagger`, `helmet`, `cookie-parser`, `argon2` |
 | Data | PostgreSQL 17, Prisma (schema, migrations, client) |
-| Web | React 19 + Vite SPA, TanStack Query, CSS Modules on OTOQI's colour tokens, Fontsource (DM Sans), Phosphor icons |
+| Web | React 19 + Vite SPA, TanStack Query, CSS Modules on OTOQI's colour tokens, Fontsource (DM Sans), Phosphor icons, React Aria Components (the filters' combobox) |
 | Tests | Vitest everywhere. API: supertest, Testcontainers. Web: Testing Library, MSW. Flows: Playwright (Chromium) on the compose stack |
 | Local | Docker Compose: Postgres, release job, API, web |
 | Deploy | Cloud Run service + Cloud Run job, Cloud SQL, Secret Manager, Artifact Registry, Terraform; Netlify |
@@ -495,8 +495,8 @@ OTOQI's own identity, read from the CSS variables of otoqi.com and matched to it
 (2026-12-14):
 - **Colours**, as tokens named after theirs: white everywhere, red `#e62319` (`--red-500`) for the
   wordmark, the primary action and emphasis, its hover `#a31912` (`--red-700`); near-black `#191919`
-  (`--grey-900`) for text and the dark button; `#4c4c4c` (`--grey-700`) for secondary text, `#999`
-  for placeholders; `#e5e5e5` (`--grey-100`) for borders and hairlines; `#fafafa`
+  (`--grey-900`) for text and the dark button; `#4c4c4c` (`--grey-700`) for secondary text, `#666`
+  (`--grey-600`) for placeholders and quiet icons (their `#999` falls under 4.5:1); `#e5e5e5` (`--grey-100`) for borders and hairlines; `#fafafa`
   (`--grey-section`) for the table's header band and hovered rows; `#f6f6f6` (`--grey-50`) behind
   the login card.
 - **Buttons**, pills (`--button-radius: 100px`), medium-weight labels: primary filled red with white
@@ -583,10 +583,10 @@ web/
     │       │   ├── formatScheduledAt.ts    its Intl instance built once
     │       │   └── countryName.ts          its Intl instance built once
     │       ├── types/                      Transport, TransportStatus, Country (contract mirrors), SortKey, Tone
-    │       └── components/                 TransportsPage, FilterBar, TransportTable, StatusBadge, StatusSelect
+    │       └── components/                 TransportsPage, FilterBar, CountryFlag, TransportTable, StatusBadge, StatusSelect, Pagination
     ├── shared/
     │   ├── api/http.ts                     fetch, JSON, ApiError; knows nothing of auth
-    │   ├── ui/                             Button, Select, TextField, Wordmark, ErrorMessage
+    │   ├── ui/                             Button, TextField, ComboBox, Wordmark, Alert, Spinner, EmptyState, SkeletonRows
     │   └── styles/                         tokens.css, base.css
     └── test/                               Vitest setup, MSW server, renderWithProviders()
 ```
@@ -614,7 +614,7 @@ web/
 ### 6.4 List and update
 
 - Filters, sort and pages are the API's (§5.5); the page never sorts or slices rows itself. Two
-  native selects set `status` and `country` ("All" leaves the parameter out), a column header sets
+  comboboxes set `status` and `country` (§6.5; "All" leaves the parameter out), a column header sets
   `sort` and `order` (`aria-sort` on it), and the query →
   `transportKeys.list({ status, country, sort, order, cursor })` → `GET /api/v1/transports?…`.
   A new filter or sort starts again from the first page.
@@ -650,48 +650,123 @@ Left out: a `<Can>` component, a `useAuth` context over the store, a generic `us
 
 ### 6.5 Polish (block 9b)
 
-Once the screens exist, one pass makes them feel finished. It stays inside OTOQI's look (§6.1),
-adds no dependency, and every change answers a moment a user lives through.
+Once the screens exist, one pass makes them feel finished and modern: a polished OTOQI, not a
+template. It stays inside OTOQI's look (§6.1), adds one dependency (React Aria Components, for the
+filters), and every change answers a moment a user lives through.
 
 - **Feedback, one component per kind:**
   - an `Alert`, which replaces block 8's `ErrorMessage` rather than standing beside it: a Phosphor
-    `WarningCircle`, `--red-700` text on a faint red tint, `role="alert"`.
-    It carries the login error, the list's load error with its "Retry" pill, and the failed logout;
+    `WarningCircle`, `--red-700` text on a faint red tint, its message `role="alert"`. It carries
+    the login error, the list's load error with its "Retry" pill, a failed logout and a failed
+    status change. Its `Info` tone (grey, `Info` icon) carries the session-ended notice;
   - a `Spinner`: a Phosphor `CircleNotch`, turning, beside the pending label of a button. The label
-    says what happens ("Signing in…");
-  - an `EmptyState`: one icon, one plain sentence, and the "Reset filters" outline pill;
-  - skeleton rows at the list's first load, at the table's own row height: no jump when data
-    arrives.
-- **Session ended:** a refused refresh after a session existed shows a notice on the login page
-  ("Your session has ended. Please sign in again."). A first visit shows none.
+    says what happens ("Signing in…", "Logging out…", "Retrying…"), and a busy pill keeps its
+    colour (`aria-busy`) rather than fading as a disabled one does;
+  - an `EmptyState`: one icon, one plain sentence, on the table's card. Filtered, it says "No
+    transports match these filters." and offers the "Reset filters" outline pill; unfiltered, "No
+    transports yet.", with nothing to reset;
+  - skeleton rows at the list's first load, at the table's own row height (`--row-height`), under
+    the real header: no jump when data arrives. The pagination's slot is held meanwhile;
+  - a `VisuallyHidden` text where an icon or a layout says it to the eye ("Loading transports…",
+    the saved status).
+- **Session ended:** a refused refresh after a session existed (`endSession()` in the store) shows
+  the notice on the login page ("Your session has ended. Please sign in again."). A first visit and
+  a logout (`clearSession()`) show none, and a sign-in error replaces it.
 - **A status change:**
-  - the row confirms it with a brief check beside the new value, and announces it through a
-    polite live region;
-  - a failure says why on the row, as §6.4 says;
+  - pending: the select shows the status asked for, dimmed, a spinner beside it;
+  - done: a check beside the new value that fades after a moment, the row lighting up in
+    `--green-50` and settling, and "TRP-001 is now At risk." in the row's polite live region
+    (`role="status"`, rendered empty beforehand so it is announced);
+  - failed: the reason on the row, in an `Alert`, as §6.4 says;
   - no toast stack.
-- **Motion:**
-  - transitions of 150 to 200 ms on colour, border and opacity only;
-  - nothing moves the layout;
-  - `prefers-reduced-motion` turns them off.
+- **Searchable filters.** Status and country are comboboxes (`shared/ui/ComboBox`,
+  `ComboBoxItem`) built on React Aria Components, which owns the roles, the virtual focus and the
+  announcements:
+  - a click opens the whole list with the text selected, as a select would; typing narrows it,
+    accents and case aside; the arrows and Enter choose; Escape closes and keeps the filter; Tab
+    opens nothing; "All", first in each list, clears its filter;
+  - emptying the field to type is not a choice, so no request leaves until an option is picked;
+  - TextField's look: same height, radius, leading icon and focus; a caret button at the end; the
+    popover at the field's width, softly raised, easing in;
+  - a country option shows a hand-drawn SVG flag (`CountryFlag`: three bands, Spain's 1:2:1, one
+    3:2 size, a hairline so a white band keeps its edge); the chosen country's flag replaces the
+    globe in the field. A status option is its badge. The chosen option carries a red check;
+  - nothing matching says "No match".
+  - The admin's per-row status control stays a native select worn as the badge: four options need
+    no search, fifty comboboxes would weigh on every page, and the platform's own picker is the
+    best one on a phone.
+- **Modernisation:**
+  - the top bar: the wordmark in heavy, widely tracked capitals (`--tracking-wordmark`), as
+    OTOQI's logotype is set; the role as a quiet label with its icon; a compact "Log out" pill; a
+    hairline below, and a soft shadow once the page scrolls under it;
+  - the page header: "**Transports** 230", then "Refreshed every 30 seconds. Times are in your time
+    zone." in secondary text; the filters on the same line when they fit, so more rows stay in view;
+    Reset enabled only when a filter is set;
+  - the table: 56px rows, a quiet header band, hover in `--grey-section`; the ID and the plate with
+    a touch of tracking (`--tracking-code`), the ID in medium weight; the date in two tones inside
+    a `<time>` (the date, then the time and zone in secondary); badges of one width;
+  - pagination: the range, then compact Previous and Next pills with their carets;
+  - the login card: the one raised surface, the title then "Transport operations" in secondary
+    text, focus in the email field on arrival;
+  - care in the details: DM Sans's optical-size cut (`font-optical-sizing`, so a 32px title takes
+    the display cut), antialiased text, the selection in their pink, a red caret, thin grey
+    scrollbars, the tab titled per screen ("Sign in · OTOQI", "Transports · OTOQI") through React's
+    own `<title>`. The favicon keeps the README logo's route mark, in OTOQI red.
+- **Motion and depth:** each effect answers hierarchy, feedback or orientation, and
+  `prefers-reduced-motion` turns every one off:
+  - transitions of 150 to 200 ms on colour, border, opacity and shadow; nothing moves the layout;
+  - feedback: a pill scales slightly while pressed; the focus ring closes in on what took the
+    focus; the popover eases in and fades out; skeleton bars breathe in opacity; the rows fade in
+    once at the first load; the page before dims while the next one loads; a saved row lights up;
+  - depth: what stays casts a soft shadow on what scrolls under it, only once the scroll begins:
+    the top bar, the table's header, the sticky ID column (scroll-driven animations, where the
+    browser has them; a hairline otherwise);
+  - shadows are near-black at low opacity, one close layer and one wide (`--shadow-raised`,
+    `--shadow-popover`), on the login card and the popover only.
 - **Layout:**
-  - one spacing rhythm from the tokens;
-  - a maximum content width;
+  - one spacing rhythm from the tokens, and one breakpoint (`min-width: 48rem` and
+    `min-height: 40rem`, in `tokens.css`): above it the shell holds the viewport and the table
+    scrolls inside its card, header and pages in view; below it the page scrolls under the top bar
+    and the table scrolls sideways in its card;
+  - a maximum content width (`--content-max-width`, 1440px) with a 16px gutter on a phone, 32px
+    above the breakpoint;
   - the top bar and the filter bar wrap cleanly at 390px;
-  - the table scrolls inside its card, with the ID column sticky.
+  - the ID column sticky.
 - **Accessibility:**
-  - every text and badge clears 4.5:1;
-  - the whole path works with the keyboard;
-  - focus stays visible;
-  - after a failed sign-in, focus moves to the first field to fix.
-- **No AI slop:**
-  - no gradient, glassmorphism, blur, glow or stacked shadows;
-  - no emoji, decorative illustration or blob;
-  - no coloured side border, no extra chip or badge;
-  - no animated counter, and no filler or hype copy.
-  - Every colour is a token, every element earns its place, and copy is short and plain.
+  - every text and badge clears 4.5:1; placeholders take their `#666` (`--grey-600`), as `#999`
+    does not;
+  - the whole path works with the keyboard; focus stays visible: a ring on pills and links, the
+    border and a halo on fields, a ring on the option under the arrow keys;
+  - after a failed sign-in, focus moves to the first field, and both fields say `aria-invalid`
+    when the credentials were refused;
+  - while a page loads, the table says `aria-busy`.
+- **No AI slop:** modern effects when they serve hierarchy or feedback and stay in OTOQI's
+  palette. Still out:
+  - off-brand gradients (purple, blue, rainbow), neon glows, glassmorphism, decorative blobs,
+    emoji, illustration;
+  - bouncy or long animations, an animated counter, an effect that serves no purpose;
+  - a coloured side border, an extra chip or badge, filler or hype copy.
+  - Every colour is a token (flags are artwork, in their national colours), every element earns
+    its place, and copy is short and plain.
+- **Tokens added:** `--red-50`, `--grey-600`, `--weight-regular`, `--weight-heavy`,
+  `--tracking-wordmark`, `--tracking-code`, `--content-max-width`, `--page-gutter`,
+  `--shell-height`, `--top-bar-height`, `--row-height`, `--header-row-height`, `--badge-width`,
+  `--popover-radius`, `--compact-control-height`, `--button-height`, `--button-padding`,
+  `--option-height`, `--trigger-size`, `--flag-width`, `--flag-radius`, `--flag-edge`,
+  `--focus-halo-width`, `--focus-halo`, `--error-halo`, `--busy-opacity`, `--pressed-scale`, the
+  shadows (`--shadow-raised`, `--shadow-popover`, `--shadow-over-block`, `--shadow-over-inline`,
+  `--lift-distance`), the durations (`--duration-base`, `--duration-spin`, `--duration-pulse`,
+  `--duration-highlight`, `--duration-confirm`) and `--ease-out`.
+- **Weight:** React Aria adds 61 kB gzipped to the JS, which totals 156 kB (it was 93). Its locale
+  plugin would save 8 kB, not worth a second dependency. The libraries (148 kB) ship in a file of
+  their own, preloaded beside the app's 8 kB, so a deploy of the app leaves them cached. DM Sans's
+  optical-size cut adds 26 kB of font. The CSP admits, by its hash, the one stylesheet React Aria
+  injects (§9.2).
 - **Checked by eye:**
-  - screenshots at 1280px and 390px of every state: login idle, pending and error; session ended;
-    list loading, empty and error; an admin's change pending, done and failed;
+  - screenshots at 1280px and 390px of every state, against the real API, in
+    `docs/screenshots/09b/`: login idle, pending and error; session ended; list loading, filtered,
+    empty and error; the combobox open and filtered; an admin's change pending, done and failed;
+    the top bar raised over a scrolled page;
   - read against §6.1 and this list.
 
 ## 7. Security
@@ -704,7 +779,7 @@ adds no dependency, and every change answers a moment a user lives through.
 | Forged or expired access token | HS256 pinned, 256-bit secret, `exp` enforced, 1 h |
 | Stolen token | both credentials bound to a revocable session; a replayed refresh secret ends it |
 | Demoted user | the role is re-read from the database at every refresh, so within the hour |
-| XSS | React escaping, no `dangerouslySetInnerHTML`, a `'self'`-only CSP; the refresh token is httpOnly, so a script can use it while it runs but never carry it away |
+| XSS | React escaping, no `dangerouslySetInnerHTML`, a `'self'`-only CSP (styles also admit, by its hash, the one stylesheet React Aria injects); the refresh token is httpOnly, so a script can use it while it runs but never carry it away |
 | CSRF, login CSRF | `SameSite=Strict`, JSON-only bodies, no CORS, no `Set-Cookie` on a request that sent no cookie |
 | Token responses cached | `Cache-Control: no-store` on every API response |
 | A route left open | deny by default: `@Public()` or a permission |
@@ -799,9 +874,11 @@ Node, built for `linux/amd64`.
 Netlify (`netlify.toml`): `base = "web"`, `NODE_VERSION = 24`, build command
 `npm run typecheck && npm test && npm run build`, deploy previews off, the proxy `/api/*` →
 `https://<cloud-run-url>/api/:splat` (a public URL written as is: Netlify does not expand variables
-in redirects), security headers and the CSP (`default-src 'self'; connect-src 'self';
-frame-ancestors 'none'; base-uri 'none'; form-action 'self'`). Checked once on the deployed site
-with both accounts.
+in redirects), security headers and the CSP (`default-src 'self'; style-src 'self'
+'sha256-…'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`).
+The one hash (block 9b) admits React Aria's single injected stylesheet, a `touch-action` rule for
+pressable elements, by its exact content; a React Aria update that changes that text needs the new
+hash, which the browser's console names. Checked once on the deployed site with both accounts.
 
 Demo day: `min_instances = 1`, back to 0 after. Teardown: `terraform destroy`.
 
@@ -865,7 +942,7 @@ PORT=3000
 | 7 | Web skeleton | Vite, tokens, fonts, `shared/ui`, `shared/api`, Vitest + MSW, proxy, web checks in CI |
 | 8 | Web auth | session store, refresh, `authorizedFetch`, `useCan`, boot restore, login page, tests |
 | 9 | Web transports | page, filters, sort and pages from the API, badges, permission-gated select and mutation, tests |
-| 9b | Polish | `Alert`, `Spinner`, `EmptyState`, skeleton rows, the session-ended notice, the row's confirmation, motion, responsive and accessibility pass, screenshots (§6.5) |
+| 9b | Polish | `Alert`, `Spinner`, `EmptyState`, skeleton rows, the session-ended notice, the row's confirmation, the searchable filters, the modernisation, motion, responsive and accessibility pass, screenshots (§6.5) |
 | 10 | Full stack locally | compose `api` + `web`, Playwright flows in CI |
 | 11 | Infrastructure | Terraform, `terraform fmt` and `validate` in CI, `netlify.toml` |
 | 12 | Delivery | the gated `deploy` job, first deploy checked with both accounts, README completed (AI usage) |
