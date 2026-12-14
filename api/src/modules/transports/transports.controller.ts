@@ -1,4 +1,15 @@
-import { Body, Controller, Get, NotFoundException, Param, Patch, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Patch,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -9,6 +20,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import { ERROR_MESSAGES } from '../../common/errors/error-messages.js';
 import { ErrorResponse } from '../../common/errors/error.response.js';
 import { RequirePermission } from '../authorization/decorators/require-permission.decorator.js';
@@ -17,8 +29,20 @@ import { rolesGranting } from '../authorization/role-permissions.js';
 import { ListTransportsQuery } from './dto/list-transports.query.js';
 import { TransportResponse } from './dto/transport.response.js';
 import { UpdateTransportStatusDto } from './dto/update-transport-status.dto.js';
-import { TRANSPORT_ID_PARAM, TRANSPORTS_ROUTE } from './transports.constants.js';
+import { formatCursor, parseCursor } from './page-cursor.js';
+import {
+  LINK_HEADER,
+  TOTAL_COUNT_HEADER,
+  TRANSPORT_ID_PARAM,
+  TRANSPORTS_ROUTE,
+} from './transports.constants.js';
 import { TransportsService } from './transports.service.js';
+
+const CURSOR_PARAM = 'cursor' satisfies keyof ListTransportsQuery;
+// RFC 8288's registered relation for the page that follows.
+const NEXT_RELATION = 'next';
+// URL parses absolute URLs only: this origin is added to read the request's path, then dropped.
+const PLACEHOLDER_ORIGIN = 'http://placeholder.invalid';
 
 @ApiTags(TRANSPORTS_ROUTE)
 @ApiBearerAuth()
@@ -29,22 +53,46 @@ export class TransportsController {
 
   @RequirePermission(Permission.TransportsRead)
   @Get()
-  @ApiOperation({ summary: 'List the transports, optionally filtered by status and country' })
+  @ApiOperation({ summary: 'List one page of transports, filtered and sorted' })
   @ApiOkResponse({
     type: TransportResponse,
     isArray: true,
-    description: 'The transports, ordered by scheduled_at then id',
+    description: 'The page, in the requested order, then by id',
+    headers: {
+      [TOTAL_COUNT_HEADER]: {
+        description: 'How many transports match the filters, on every page',
+        schema: { type: 'integer' },
+      },
+      [LINK_HEADER]: {
+        description: 'The next page, `<url>; rel="next"`; absent on the last page',
+        schema: { type: 'string' },
+      },
+    },
   })
   @ApiBadRequestResponse({
     type: ErrorResponse,
-    description: 'An unknown parameter or filter value',
+    description: `An unknown parameter, a value out of range, or "${ERROR_MESSAGES.invalidCursor}"`,
   })
   @ApiForbiddenResponse({
     type: ErrorResponse,
     description: ERROR_MESSAGES.forbidden(rolesGranting(Permission.TransportsRead)),
   })
-  list(@Query() filters: ListTransportsQuery): Promise<TransportResponse[]> {
-    return this.transports.list(filters);
+  async list(
+    @Query() { cursor, ...query }: ListTransportsQuery,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<TransportResponse[]> {
+    const after = cursor === undefined ? undefined : parseCursor(cursor, query.sort);
+    if (after === null) {
+      throw new BadRequestException(ERROR_MESSAGES.invalidCursor);
+    }
+    const { transports, total, hasNext } = await this.transports.list({ ...query, after });
+    response.setHeader(TOTAL_COUNT_HEADER, total);
+    if (hasNext) {
+      const next = formatCursor(transports[transports.length - 1], query.sort);
+      response.setHeader(LINK_HEADER, nextLink(request.originalUrl, next));
+    }
+    return transports;
   }
 
   @RequirePermission(Permission.TransportsUpdateStatus)
@@ -70,4 +118,12 @@ export class TransportsController {
     }
     return transport;
   }
+}
+
+// This request again with the next cursor. Only its path and query are kept, never a host, which
+// the client controls: the reference is root-relative, as RFC 8288 allows.
+function nextLink(requestUrl: string, cursor: string): string {
+  const url = new URL(requestUrl, PLACEHOLDER_ORIGIN);
+  url.searchParams.set(CURSOR_PARAM, cursor);
+  return `<${url.pathname}${url.search}>; rel="${NEXT_RELATION}"`;
 }
