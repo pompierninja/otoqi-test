@@ -43,33 +43,38 @@ flowchart LR
     web["React SPA<br/>Vite · TanStack Query"]
   end
 
-  subgraph gcp ["Google Cloud"]
+  subgraph gcp ["Google Cloud · europe-west1"]
     api["NestJS API<br/>Cloud Run · scales to zero"]
     job["Release job<br/>migrate · seed"]
     db[("PostgreSQL 17<br/>Cloud SQL")]
     secrets[["Secret Manager"]]
+    registry[["Artifact Registry"]]
   end
 
-  ci["GitHub Actions"]
+  ci["GitHub Actions<br/>no key, through WIF"]
 
   web -- "/api/* · same origin" --> api
   api -- "Prisma · pool of 3" --> db
   job --> db
   secrets -. "JWT secret · DB password" .-> api
-  ci -- "1 · image, migrations" --> job
-  ci -- "2 · new revision" --> api
+  secrets -. "DB password" .-> job
+  ci -- "1 · image" --> registry
+  ci -- "2 · migrations" --> job
+  ci -- "3 · new revision" --> api
 
   classDef brand fill:#e62319,stroke:#a31912,color:#ffffff,stroke-width:2px
   classDef dark fill:#191919,stroke:#191919,color:#ffffff
   classDef soft fill:#fafafa,stroke:#e5e5e5,color:#191919
   class api brand
   class db dark
-  class web,job,secrets,ci soft
+  class web,job,secrets,registry,ci soft
 ```
 
 The browser only ever talks to its own origin: Netlify serves the app and forwards `/api/*` to the
 API, so the refresh cookie stays first-party and the API needs no CORS. Migrations and the seed run
-in a release job before a new revision takes traffic, never at boot.
+in a release job before a new revision takes traffic, never at boot. The API and the job reach
+Cloud SQL through Cloud Run's built-in connector, a Unix socket that IAM authorises: the database
+admits no other network.
 
 ## A request, end to end
 
@@ -286,6 +291,16 @@ npm run build       # the static bundle, in dist/
 
 CI runs the same four commands in a second job.
 
+In `infra/`, with Terraform 1.15:
+
+```bash
+terraform fmt -check -recursive   # formatting
+terraform init -backend=false     # the providers of the lock file, without the state
+terraform validate                # the configuration holds together
+```
+
+CI runs the same three commands in a third job, and refuses providers the lock file does not list.
+
 ## API
 
 Base URL: `/api/v1`.
@@ -347,6 +362,60 @@ an unknown id answers `404 {"error":"Transport not found"}`. The cookie is `Secu
 it over plain HTTP on `localhost` only. Send a refresh cookie that was already rotated and the
 session ends: its access token stops working too.
 
+## Deploy
+
+The API runs on Cloud Run in a GCP project of its own, described by Terraform in
+[`infra/`](infra/), one file per concern. Deploying on every push to `main` comes with block 12.
+
+### First time
+
+Done once by hand, outside Terraform:
+- the project `otoqi-demo-be7422`, with billing linked;
+- the state bucket `otoqi-demo-be7422-tfstate` in `europe-west1`, versioned, with uniform access
+  and public access prevention, readable by the project's owners only: the state holds the
+  generated secrets;
+- a 10 EUR/month budget alert on the billing account.
+
+Then, with Terraform 1.15 and the credentials of a project owner
+(`gcloud auth application-default login`):
+
+```bash
+cd infra
+cp terraform.tfvars.example terraform.tfvars   # the project, the region, the repository's ids
+terraform init
+terraform apply
+```
+
+The apply enables the APIs it needs, then creates the Cloud SQL instance (several minutes), the two
+secrets, the image registry, the runtime and deployer accounts, the federation that lets this
+repository's `main` act as the deployer, and the `otoqi-api` service and `otoqi-release` job. Both
+start on Google's sample image until CI deploys the API's.
+
+The deploy job (block 12) reads five values. They are repository variables, not secrets: federation needs no
+key. From `infra/`:
+
+```bash
+gh variable set GCP_PROJECT_ID --body otoqi-demo-be7422
+gh variable set GCP_REGION --body europe-west1
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body "$(terraform output -raw workload_identity_provider)"
+gh variable set GCP_DEPLOYER_SERVICE_ACCOUNT --body "$(terraform output -raw deployer_service_account)"
+gh variable set GCP_REGISTRY --body "$(terraform output -raw registry)"
+```
+
+`terraform output` also gives the service URL, which Netlify's proxy points at, the service and job
+names, the runtime account and the Cloud SQL connection name.
+
+On demo day, `terraform apply -var api_min_instances=1` keeps one instance warm, so the first
+request meets no cold start; a plain `terraform apply` scales back to zero afterwards.
+
+### Teardown
+
+```bash
+cd infra
+terraform destroy
+gcloud projects delete otoqi-demo-be7422   # the state bucket goes with the project
+```
+
 ## Project structure
 
 <details>
@@ -366,7 +435,7 @@ web/                     React app (blocks 7 to 9)
     ├── features/        one folder per feature: auth (sign-in, the session in memory, its refresh)
     ├── shared/          what no feature owns: the HTTP client, the controls, the design tokens
     └── test/            the Vitest setup and the MSW server
-infra/                   Terraform (block 11)
+infra/                   Terraform: Cloud Run, Cloud SQL, secrets, registry, keyless CI
 docs/superpowers/        the design and the implementation plan
 ```
 
@@ -390,7 +459,8 @@ Built in fourteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 8 | Web auth: session, refresh, sign-in |
 | ⏳ | 9 | Web transports: list, filters, status update |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
-| ⏳ | 11 – 12 | Infrastructure and delivery |
+| ✅ | 11 | Infrastructure: Terraform for Cloud Run, Cloud SQL and secrets |
+| ⏳ | 12 | Delivery: deploy on every push to `main`, Netlify, first release |
 
 ## Decisions and scope
 
