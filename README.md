@@ -374,7 +374,7 @@ docs/superpowers/        the design and the implementation plan
 
 ## Roadmap
 
-Built in fourteen blocks, one pull request each, every one reviewed before it is merged.
+Built in fifteen blocks, one pull request each, every one reviewed before it is merged.
 
 | | Block | |
 |:---:|:---:|---|
@@ -389,6 +389,7 @@ Built in fourteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 7 | Web skeleton: OTOQI's look, controls, HTTP client |
 | ✅ | 8 | Web auth: session, refresh, sign-in |
 | ⏳ | 9 | Web transports: list, filters, status update |
+| ⏳ | 9b | Polish: feedback states, motion, responsive, accessibility |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
 | ⏳ | 11 – 12 | Infrastructure and delivery |
 

@@ -615,6 +615,39 @@ Country): string`; `STATUS_TONE: Record<TransportStatus, Tone>`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement per design §6.1 and §6.4. **Step 4:** PASS. Commit
   `feat(web): list, filter, sort and update transports`.
 
+## Block 9b: Polish (`feat/09b-polish`)
+
+Design §6.5 is the contract. Run after block 9, on the real screens.
+
+### Task 9b.1: Feedback components
+
+**Files:**
+- Create `web/src/shared/ui/Alert.tsx` (replacing `ErrorMessage.tsx`), `Spinner.tsx`,
+  `EmptyState.tsx` and `SkeletonRows.tsx`, each with its CSS Module.
+- Modify the login page, the account controls, the transports page and the table, and their copy
+  files.
+
+- [ ] **Step 1: Failing tests:**
+  - `announces a sign-in error as an alert and focuses the first field`;
+  - `tells a user whose session ended to sign in again`;
+  - `shows no notice on a first visit`;
+  - `shows skeleton rows while the list first loads`;
+  - `offers to reset the filters when nothing matches`;
+  - `confirms a status change on its row`.
+- [ ] **Step 2:** FAIL. **Step 3:** Implement per §6.5. **Step 4:** PASS. Commit
+  `feat(web): give every state clear feedback`.
+
+### Task 9b.2: Motion, layout and accessibility
+
+- [ ] **Step 1:** The motion, layout and accessibility points of §6.5, in the CSS Modules and the
+  tokens.
+- [ ] **Step 2:** Screenshots at 1280px and 390px of every state §6.5 lists, read against §6.1 and
+  the no-slop list.
+  - The PR shows them: committed under `docs/screenshots/` only if they stay small; otherwise
+    attached to the PR.
+- [ ] **Step 3:** Lint, typecheck, test and build pass. Commit
+  `style(web): polish motion, layout and accessibility`.
+
 ## Block 10: Full stack locally (`feat/10-compose-flows`)
 
 ### Task 10.1: Compose stack

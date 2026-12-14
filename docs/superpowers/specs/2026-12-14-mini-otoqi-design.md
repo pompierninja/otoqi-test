@@ -462,9 +462,9 @@ OTOQI's own identity, read from the CSS variables of otoqi.com and matched to it
   wordmark, the primary action and emphasis, its hover `#a31912` (`--red-700`); near-black `#191919`
   (`--grey-900`) for text and the dark button; `#4c4c4c` (`--grey-700`) for secondary text, `#999`
   for placeholders; `#e5e5e5` (`--grey-100`) for borders and hairlines; `#fafafa`
-  (`--grey_section`) for the table's header band and hovered rows; `#f6f6f6` (`--grey-50`) behind
+  (`--grey-section`) for the table's header band and hovered rows; `#f6f6f6` (`--grey-50`) behind
   the login card.
-- **Buttons**, pills (`--button_radius: 100px`), medium-weight labels: primary filled red with white
+- **Buttons**, pills (`--button-radius: 100px`), medium-weight labels: primary filled red with white
   text; dark filled `#191919`; outline white with a 1.5px `#191919` border (logout, retry, reset).
   Hover darkens the fill or the border, never moves the button.
 - **Inputs and selects**, as their address fields: white, 1px `#e5e5e5` border, 8px radius, about
@@ -607,6 +607,52 @@ web/
 | `renderWithProviders(ui, options?)` | every page test: a fresh `QueryClient`; with `permissions`, the table and select tests |
 
 Left out: a `<Can>` component, a `useAuth` context over the store, a generic `useApiQuery`.
+
+### 6.5 Polish (block 9b)
+
+Once the screens exist, one pass makes them feel finished. It stays inside OTOQI's look (§6.1),
+adds no dependency, and every change answers a moment a user lives through.
+
+- **Feedback, one component per kind:**
+  - an `Alert`, which replaces block 8's `ErrorMessage` rather than standing beside it: a Phosphor
+    `WarningCircle`, `--red-700` text on a faint red tint, `role="alert"`.
+    It carries the login error, the list's load error with its "Retry" pill, and the failed logout;
+  - a `Spinner`: a Phosphor `CircleNotch`, turning, beside the pending label of a button. The label
+    says what happens ("Signing in…");
+  - an `EmptyState`: one icon, one plain sentence, and the "Reset filters" outline pill;
+  - skeleton rows at the list's first load, at the table's own row height: no jump when data
+    arrives.
+- **Session ended:** a refused refresh after a session existed shows a notice on the login page
+  ("Your session has ended. Please sign in again."). A first visit shows none.
+- **A status change:**
+  - the row confirms it with a brief check beside the new value, and announces it through a
+    polite live region;
+  - a failure says why on the row, as §6.4 says;
+  - no toast stack.
+- **Motion:**
+  - transitions of 150 to 200 ms on colour, border and opacity only;
+  - nothing moves the layout;
+  - `prefers-reduced-motion` turns them off.
+- **Layout:**
+  - one spacing rhythm from the tokens;
+  - a maximum content width;
+  - the top bar and the filter bar wrap cleanly at 390px;
+  - the table scrolls inside its card, with the ID column sticky.
+- **Accessibility:**
+  - every text and badge clears 4.5:1;
+  - the whole path works with the keyboard;
+  - focus stays visible;
+  - after a failed sign-in, focus moves to the first field to fix.
+- **No AI slop:**
+  - no gradient, glassmorphism, blur, glow or stacked shadows;
+  - no emoji, decorative illustration or blob;
+  - no coloured side border, no extra chip or badge;
+  - no animated counter, and no filler or hype copy.
+  - Every colour is a token, every element earns its place, and copy is short and plain.
+- **Checked by eye:**
+  - screenshots at 1280px and 390px of every state: login idle, pending and error; session ended;
+    list loading, empty and error; an admin's change pending, done and failed;
+  - read against §6.1 and this list.
 
 ## 7. Security
 
@@ -778,6 +824,7 @@ PORT=3000
 | 7 | Web skeleton | Vite, tokens, fonts, `shared/ui`, `shared/api`, Vitest + MSW, proxy, web checks in CI |
 | 8 | Web auth | session store, refresh, `authorizedFetch`, `useCan`, boot restore, login page, tests |
 | 9 | Web transports | page, filters, sortable table, badges, permission-gated select and mutation, tests |
+| 9b | Polish | `Alert`, `Spinner`, `EmptyState`, skeleton rows, the session-ended notice, the row's confirmation, motion, responsive and accessibility pass, screenshots (§6.5) |
 | 10 | Full stack locally | compose `api` + `web`, Playwright flows in CI |
 | 11 | Infrastructure | Terraform, `terraform fmt` and `validate` in CI, `netlify.toml` |
 | 12 | Delivery | the gated `deploy` job, first deploy checked with both accounts, README completed (AI usage) |
