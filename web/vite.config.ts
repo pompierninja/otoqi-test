@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 const API_PATH = '/api';
 const DEFAULT_API_PROXY_TARGET = 'http://localhost:3000';
@@ -13,4 +13,9 @@ export default defineConfig({
   preview: { proxy },
   // A data: URI asset would be blocked by the production CSP.
   build: { assetsInlineLimit: 0 },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
+  },
 });
