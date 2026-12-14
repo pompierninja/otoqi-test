@@ -3,24 +3,22 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { HttpResponse, http as mockHttp } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API_BASE, HttpStatus } from '../../../shared/api/api.constants';
+import {
+  CURSOR_PARAM,
+  LINK_HEADER,
+  PAGE_SIZE,
+  TOTAL_COUNT_HEADER,
+} from '../../../shared/pagination/pagination.constants';
+import { PAGINATION_COPY } from '../../../shared/pagination/pagination.copy';
 import { emptyResponse } from '../../../test/emptyResponse';
 import { renderWithProviders } from '../../../test/renderWithProviders';
 import { server } from '../../../test/server';
 import { ADMIN_SESSION, VIEWER_SESSION } from '../../../test/sessions';
 import { countryName } from '../helpers/countryName';
 import { formatScheduledAt } from '../helpers/formatScheduledAt';
-import {
-  ARIA_SORT,
-  CURSOR_PARAM,
-  DEFAULT_SORT,
-  LINK_HEADER,
-  PAGE_SIZE,
-  TOTAL_COUNT_HEADER,
-  TRANSPORTS_PATH,
-} from '../transports.constants';
+import { ARIA_SORT, DEFAULT_SORT, TRANSPORTS_PATH } from '../transports.constants';
 import {
   COLUMN_LABEL,
-  PAGINATION_COPY,
   STATUS_LABEL,
   STATUS_UPDATE_ERRORS,
   TRANSPORTS_COPY,

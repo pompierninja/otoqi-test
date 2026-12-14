@@ -1,8 +1,9 @@
 import { CaretLeftIcon, FunnelSimpleXIcon, TruckIcon } from '@phosphor-icons/react';
+import { PAGINATION_COPY } from '../../../shared/pagination/pagination.copy';
 import { Button } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
-import { PAGINATION_COPY, TRANSPORTS_COPY } from '../transports.copy';
+import { TRANSPORTS_COPY } from '../transports.copy';
 import type { TransportsEmptyStateProps } from '../types/transportsEmptyStateProps';
 
 // A page past the first is empty only when its rows have left the filter since it was asked for:

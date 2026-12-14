@@ -1,8 +1,8 @@
-import { TOTAL_COUNT_HEADER } from '../transports.constants';
+import { TOTAL_COUNT_HEADER } from '../pagination.constants';
 
 const NON_NEGATIVE_INTEGER = /^\d+$/;
 
-// Read as zero, a missing total would show "no transports" over rows the API did send.
+// Read as zero, a missing total would count none of the rows the API did send.
 export function totalCount(headers: Headers): number {
   const header = headers.get(TOTAL_COUNT_HEADER);
   if (header === null || !NON_NEGATIVE_INTEGER.test(header)) {

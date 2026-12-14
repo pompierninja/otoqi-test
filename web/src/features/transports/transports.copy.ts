@@ -39,13 +39,6 @@ export const STATUS_LABEL: Record<TransportStatus, string> = {
   [TransportStatus.AtRisk]: 'At risk',
 };
 
-export const PAGINATION_COPY = {
-  label: 'Pages',
-  previous: 'Previous',
-  next: 'Next',
-  range: (first: number, last: number, total: number) => `${first}–${last} of ${total}`,
-} as const;
-
 export const STATUS_UPDATE_ERRORS = {
   forbidden: 'Only an admin can change a status.',
   notFound: 'This transport no longer exists.',
