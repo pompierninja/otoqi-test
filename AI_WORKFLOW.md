@@ -39,8 +39,10 @@ The design went through four reviews, each by a fresh Claude agent with a narrow
 4. **Over-engineering**: every mechanism kept, simplified or cut, with the risk that cutting
    accepts.
 
-I triaged every report: accepted, adapted, or refused with a reason. For example, I kept
-client-side sorting, which one reviewer wanted to drop.
+I triaged every report: accepted, adapted, or refused with a reason. I also changed my mind when
+the stakes changed. I first kept client-side sorting and no pagination: 230 rows sort instantly.
+Later, reviewing the API, I reversed that call myself. What is judged is an API that scales, so
+pagination (keyset, behind the brief's array) and sorting moved to the server.
 
 ## 4. Simplify, and name what is left out
 
