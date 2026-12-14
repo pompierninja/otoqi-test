@@ -177,7 +177,7 @@ api/
 │   └── migrations/                         generated SQL, reviewed and committed
 ├── src/
 │   ├── main.ts                             create, configureApp(app), listen
-│   ├── app.constants.ts                    API_PREFIX, API_VERSION, API_ROOT ('/api/v1'), APP_OPTIONS, the cache header, DOCS_PATH
+│   ├── app.constants.ts                    API_PREFIX, API_VERSION, API_ROOT ('/api/v1'), APP_OPTIONS, the cache header, API_TITLE, DOCS_PATH, DOCS_JSON_PATH
 │   ├── app.setup.ts                        configureApp(): API_PREFIX + versioning, JSON body only, helmet, cookie-parser, no-store, trust proxy, shutdown hooks
 │   ├── openapi.ts                          setupOpenApi(): the OpenAPI document and Swagger UI at /api/docs
 │   ├── app.module.ts                       config, database, throttler; APP_GUARD AuthGuard → PermissionsGuard; APP_FILTER
@@ -191,30 +191,42 @@ api/
 │   │   ├── errors/error-messages.ts        ERROR_MESSAGES, one place; forbidden(roles) names the roles allowed
 │   │   ├── errors/error.response.ts        ErrorResponse { error }: the one error body, for the OpenAPI document
 │   │   ├── filters/http-exception.filter.ts
+│   │   ├── pagination/                     keyset paging, no list's own (§5.5)
+│   │   │   ├── pagination.constants.ts     MIN_PAGE_SIZE, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CURSOR_ENCODING, TOTAL_COUNT_HEADER, LINK_HEADER
+│   │   │   ├── page-cursor.ts              formatCursor(), parseCursor(cursor, isSortValue), isInstant(): the cursor's one format
+│   │   │   ├── keyset.ts                   rowsAfter(): the rows after a position, a condition the list's where clause takes
+│   │   │   ├── next-link.ts                nextLink(): the request's path and query with the next cursor, never a host
+│   │   │   ├── page-headers.ts             setPageHeaders(): X-Total-Count and, when a page follows, Link
+│   │   │   ├── dto/page.query.ts           PageQuery: order, limit, cursor, validated and documented once
+│   │   │   └── types/                      one per file: Page, PagePosition
 │   │   └── types/express-request.d.ts      request.user typed once: { id, sessionId, role }
-│   ├── database/
-│   │   ├── database.constants.ts           DEFAULT_DATABASE_PORT, DB_POOL_SIZE, SEED_POOL_SIZE
+│   ├── database/                           the connection alone
+│   │   ├── database.constants.ts           DEFAULT_DATABASE_PORT, DB_POOL_SIZE
 │   │   ├── database.module.ts              @Global, exports PrismaService
 │   │   ├── database-url.ts                 databaseUrl(): the one place the connection URL is built
 │   │   ├── prisma.service.ts
+│   │   └── types/database-settings.ts      the five database variables
+│   ├── seed/                               the release job's data, an entry like main.ts (§5.3)
 │   │   ├── demo-users.ts                   DEMO_USERS: the brief's two accounts, read by the seed and the tests
 │   │   ├── seed.ts                         parseTransportsCsv(), seedDatabase(prisma)
 │   │   ├── seed.main.ts                    the release job's entry: one connection, seedDatabase, exit
-│   │   ├── seed-data/transports.csv
-│   │   └── types/database-settings.ts      the five database variables
+│   │   └── seed-data/transports.csv
 │   └── modules/
 │       ├── auth/                           who you are
 │       │   ├── auth.module.ts
-│       │   ├── auth.constants.ts           AUTH_ROUTE, AuthPath, ACCESS_TOKEN_TTL, SESSION_TTL, REFRESH_COOKIE, ARGON2_OPTIONS, LOGIN_THROTTLE
+│       │   ├── auth.constants.ts           AUTH_ROUTE, AuthPath, ARGON2_OPTIONS, PASSWORD_MAX_LENGTH, LOGIN_THROTTLE, JWT_ALGORITHM, ACCESS_TOKEN_TTL_SECONDS, SESSION_TTL_MS, the refresh secret's size, separator and encoding, REFRESH_COOKIE
 │       │   ├── auth.controller.ts          login, refresh, logout; sets and clears the cookie
 │       │   ├── auth.service.ts             login(), refresh(), logout(): credentials (argon2id), access token
-│       │   ├── sessions.service.ts         sessions: create, rotate (compare-and-set), revoke, read live
+│       │   ├── sessions.service.ts         sessions: create, rotate (compare-and-set), revoke, the live user
 │       │   ├── refresh-token.ts            formatRefreshToken(), parseRefreshToken(): the cookie's one format
-│       │   ├── guards/auth.guard.ts        verifies the JWT and its live session, sets request.user
+│       │   ├── email.ts                    normalizeEmail(): the one form of an email, for the login and its throttle
+│       │   ├── guards/
+│       │   │   ├── auth.guard.ts           verifies the JWT, reads its live session with its user, sets request.user
+│       │   │   └── login-throttler.guard.ts  the login throttle's budget, per client address and account
 │       │   ├── dto/
 │       │   │   ├── login.dto.ts
 │       │   │   └── token.response.ts
-│       │   └── types/                      one per file: AccessTokenClaims, UnverifiedClaims, Account, RefreshToken, SessionSecret, RotatedSecret, IssuedSession
+│       │   └── types/                      one per file: AccessTokenClaims, UnverifiedClaims, Account, RefreshToken, SessionSecret, IssuedSession
 │       ├── authorization/                  what you may do; a folder, not a Nest module (nothing to provide)
 │       │   ├── permission.enum.ts
 │       │   ├── role-permissions.ts         ROLE_PERMISSIONS, permissionsOf(), rolesGranting()
@@ -222,17 +234,17 @@ api/
 │       │   └── guards/permissions.guard.ts
 │       └── transports/
 │           ├── transports.module.ts
-│           ├── transports.constants.ts     TRANSPORT_SELECT, SORT_FIELDS, ENUM_ORDERS, the page sizes, the cursor's encoding, the two headers
-│           ├── transports.controller.ts    the list's headers and next link; the status update
+│           ├── transports.constants.ts     TRANSPORTS_ROUTE, TRANSPORT_ID_PARAM, TRANSPORT_SELECT, SORT_FIELDS, DEFAULT_SORT, ENUM_ORDERS
+│           ├── transports.controller.ts    the list, its cursor and its headers; the status update
 │           ├── transports.service.ts       a page and its total in one snapshot; the status update
-│           ├── page-cursor.ts              formatCursor(), parseCursor(): the cursor's one format
+│           ├── sort-value.ts               isSortValue(): which value a cursor may carry for each sort
 │           ├── dto/
-│           │   ├── list-transports.query.ts
+│           │   ├── list-transports.query.ts  extends PageQuery: status, country, sort
 │           │   ├── transport.response.ts
 │           │   └── update-transport-status.dto.ts
-│           └── types/                      one per file: TransportField, TransportFilters, PagePosition, TransportPageQuery, TransportPage
+│           └── types/                      one per file: TransportField, TransportFilters, TransportPageQuery
 ├── vitest.config.ts, vitest.config.e2e.ts  unit and e2e runs
-└── test/                                   environment, Testcontainers setup, helpers (loginAs, signTestToken), types/, *.e2e-spec.ts
+└── test/                                   environment, Testcontainers setup, helpers (loginAs, signInNewUser, signTestToken), types/, *.e2e-spec.ts
 ```
 
 Rules:
@@ -822,7 +834,7 @@ What runs is what gets tested; the cases are §14's.
 
 | Level | Where | Tools |
 |---|---|---|
-| API unit | co-located `*.spec.ts` | Vitest, for the pure functions: the environment check, `permissionsOf`, the CSV parsing, the page cursor |
+| API unit | co-located `*.spec.ts` | Vitest, for the pure functions: the environment check, `permissionsOf`, the CSV parsing, the page cursor, the keyset condition, the next link, a sort's cursor values |
 | API e2e | `api/test/` | Vitest, supertest, Testcontainers Postgres (the compose image) migrated and seeded |
 | Web | `src/**/*.test.tsx` | Vitest, Testing Library, MSW |
 | Flows | `web/e2e/` | Playwright (Chromium) on the compose stack |
