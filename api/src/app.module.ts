@@ -10,6 +10,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { LOGIN_THROTTLE } from './modules/auth/auth.constants.js';
 import { AuthGuard } from './modules/auth/guards/auth.guard.js';
 import { PermissionsGuard } from './modules/authorization/guards/permissions.guard.js';
+import { TransportsModule } from './modules/transports/transports.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { PermissionsGuard } from './modules/authorization/guards/permissions.gua
     }),
     DatabaseModule,
     AuthModule,
+    TransportsModule,
   ],
   providers: [
     // Nest runs global guards in this order: who you are, then what you may do.
