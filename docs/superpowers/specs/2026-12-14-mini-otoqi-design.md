@@ -54,7 +54,8 @@ These hold for every block and are what a review checks first.
   guard, hook or component. A constant read by more than one file, tests included, lives in its
   owner's `*.constants.ts` (the app-wide ones in `app.constants.ts`, the time units in
   `common/constants/time.constants.ts`); a constant only its own file reads stays at that file's top;
-  a decorator's metadata key stays beside its decorator, Nest's idiom.
+  a decorator's metadata key stays beside its decorator, Nest's idiom. User-facing copy lives in a
+  `*.copy.ts` beside the component or feature that shows it.
 
 **Clean code**
 - Names carry the meaning; enums for closed sets; small functions doing one thing; early returns;
