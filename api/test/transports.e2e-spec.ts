@@ -7,6 +7,8 @@ import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
 import { DEMO_USERS } from '../src/database/demo-users.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { Country, Role, TransportStatus } from '../src/generated/prisma/enums.js';
+import { Permission } from '../src/modules/authorization/permission.enum.js';
+import { rolesGranting } from '../src/modules/authorization/role-permissions.js';
 import { TRANSPORTS_ROUTE } from '../src/modules/transports/transports.constants.js';
 import { createTestApp } from './app.factory.js';
 import { BRIEF_DISTRIBUTION, BRIEF_TRANSPORT_COUNT } from './dataset.constants.js';
@@ -14,6 +16,8 @@ import { authorization, loginAs } from './helpers.js';
 import type { TransportJson } from './types/transport-json.js';
 
 const TRANSPORTS_PATH = `${API_ROOT}/${TRANSPORTS_ROUTE}`;
+// The dataset numbers its transports from TRP-001.
+const UNKNOWN_TRANSPORT_ID = 'TRP-000';
 const ANY_STRING: unknown = expect.any(String);
 // How JSON writes a Date: ISO 8601, in UTC, to the millisecond.
 const ISO_8601_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -31,16 +35,23 @@ const TRANSPORT_SHAPE: Record<keyof TransportJson, unknown> = {
 describe('transports', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
+  let adminToken: string;
   let viewerToken: string;
 
   const list = (token: string, query: object = {}) =>
     request(app.getHttpServer()).get(TRANSPORTS_PATH).query(query).set(authorization(token));
   const listed = async (query: object = {}) =>
     (await list(viewerToken, query).expect(HttpStatus.OK)).body as TransportJson[];
+  const update = (token: string, id: string, body: object) =>
+    request(app.getHttpServer())
+      .patch(`${TRANSPORTS_PATH}/${id}`)
+      .set(authorization(token))
+      .send(body);
 
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
+    ({ token: adminToken } = await loginAs(app, Role.admin));
     ({ token: viewerToken } = await loginAs(app, Role.viewer));
   });
 
@@ -134,4 +145,76 @@ describe('transports', () => {
     expect(response.status).toBe(HttpStatus.UNAUTHORIZED);
     expect(response.text).toBe(JSON.stringify({ error: ERROR_MESSAGES.unauthorized }));
   });
+
+  it('lets an admin change a status and keeps it', async () => {
+    const [transport] = await listed();
+    const status =
+      transport.status === TransportStatus.atRisk ? TransportStatus.Finish : TransportStatus.atRisk;
+    onTestFinished(async () => {
+      await prisma.transport.update({
+        where: { id: transport.id },
+        data: { status: transport.status },
+      });
+    });
+
+    const response = await update(adminToken, transport.id, { status });
+
+    expect(response.status).toBe(HttpStatus.OK);
+    expect(response.body).toStrictEqual({ ...transport, status });
+    const relisted = await listed();
+    expect(relisted.find(({ id }) => id === transport.id)).toStrictEqual({ ...transport, status });
+  });
+
+  it('accepts the current status again', async () => {
+    const [transport] = await listed();
+
+    const response = await update(adminToken, transport.id, { status: transport.status });
+
+    expect(response.status).toBe(HttpStatus.OK);
+    expect(response.body).toStrictEqual(transport);
+  });
+
+  it.each([
+    { name: 'a valid body', body: { status: TransportStatus.Finish } },
+    { name: 'an invalid body', body: { status: 'done', driver_name: 'Mallory' } },
+  ])(
+    "refuses a viewer with the contract's 403, even with an invalid body: $name",
+    async ({ body }) => {
+      const [transport] = await listed();
+
+      const response = await update(viewerToken, transport.id, body);
+
+      expect(response.status).toBe(HttpStatus.FORBIDDEN);
+      expect(response.text).toBe(
+        JSON.stringify({
+          error: ERROR_MESSAGES.forbidden(rolesGranting(Permission.TransportsUpdateStatus)),
+        }),
+      );
+    },
+  );
+
+  it("answers an unknown id with 404 and the contract's message", async () => {
+    const response = await update(adminToken, UNKNOWN_TRANSPORT_ID, {
+      status: TransportStatus.Finish,
+    });
+
+    expect(response.status).toBe(HttpStatus.NOT_FOUND);
+    expect(response.text).toBe(JSON.stringify({ error: ERROR_MESSAGES.transportNotFound }));
+  });
+
+  it.each([
+    { name: 'an invalid status', body: { status: 'finish' } },
+    { name: 'a missing status', body: {} },
+    { name: 'an extra field', body: { status: TransportStatus.Finish, driver_name: 'Mallory' } },
+  ])(
+    'answers an invalid status, a missing status or an extra field with 400: $name',
+    async ({ body }) => {
+      const [transport] = await listed();
+
+      const response = await update(adminToken, transport.id, body);
+
+      expect(response.status).toBe(HttpStatus.BAD_REQUEST);
+      expect(response.body).toEqual({ error: ANY_STRING });
+    },
+  );
 });
