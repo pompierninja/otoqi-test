@@ -2,10 +2,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { needsRehash, verify } from 'argon2';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { DEMO_USERS } from '../src/database/demo-users.js';
-import { seedDatabase } from '../src/database/seed.js';
 import { TransportStatus } from '../src/generated/prisma/enums.js';
 import { ARGON2_OPTIONS } from '../src/modules/auth/auth.constants.js';
+import { DEMO_USERS } from '../src/seed/demo-users.js';
+import { seedDatabase } from '../src/seed/seed.js';
 import { createTestApp } from './app.factory.js';
 import { BRIEF_DISTRIBUTION } from './dataset.constants.js';
 

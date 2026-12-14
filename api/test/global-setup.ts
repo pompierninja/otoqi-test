@@ -3,8 +3,8 @@ import { promisify } from 'node:util';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import type { TestProject } from 'vitest/node';
-import { seedDatabase } from '../src/database/seed.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { seedDatabase } from '../src/seed/seed.js';
 
 // The compose database's image: names sort by en_US.utf8 here as they do in production.
 const POSTGRES_IMAGE = 'postgres:17-trixie';

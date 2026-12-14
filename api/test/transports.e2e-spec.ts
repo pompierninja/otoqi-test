@@ -4,7 +4,6 @@ import request, { type Response, type Test } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { API_ROOT } from '../src/app.constants.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
-import { DEMO_USERS } from '../src/database/demo-users.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { Prisma } from '../src/generated/prisma/client.js';
 import { Country, Role, TransportStatus } from '../src/generated/prisma/enums.js';
@@ -19,6 +18,7 @@ import {
   TOTAL_COUNT_HEADER,
   TRANSPORTS_ROUTE,
 } from '../src/modules/transports/transports.constants.js';
+import { DEMO_USERS } from '../src/seed/demo-users.js';
 import { createTestApp } from './app.factory.js';
 import { BRIEF_DISTRIBUTION, BRIEF_TRANSPORT_COUNT } from './dataset.constants.js';
 import { authorization, loginAs, signInNewUser } from './helpers.js';
