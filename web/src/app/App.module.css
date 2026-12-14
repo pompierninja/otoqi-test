@@ -1,0 +1,49 @@
+.page {
+  display: grid;
+  gap: var(--space-7);
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: var(--space-8) var(--space-4);
+}
+
+.wordmark {
+  color: var(--red-500);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.title {
+  font-size: clamp(var(--text-xl), 10vw, var(--text-2xl));
+  font-weight: var(--weight-light);
+  line-height: var(--leading-tight);
+}
+
+.keyWord {
+  color: var(--red-500);
+  font-weight: var(--weight-bold);
+}
+
+.lead {
+  color: var(--grey-700);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.heading {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

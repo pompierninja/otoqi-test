@@ -1,0 +1,49 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding-inline: var(--space-5);
+  border: var(--outline-border-width) solid transparent;
+  border-radius: var(--button-radius);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
+}
+
+.button:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+.primary {
+  background: var(--red-500);
+  color: var(--white);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--red-700);
+}
+
+.dark {
+  background: var(--grey-900);
+  color: var(--white);
+}
+
+/* As on otoqi.com: their palette has nothing darker than --grey-900. */
+.dark:hover:not(:disabled) {
+  background: var(--grey-700);
+}
+
+.outline {
+  border-color: var(--grey-900);
+  background: var(--white);
+  color: var(--grey-900);
+}
+
+.outline:hover:not(:disabled) {
+  background: var(--grey-50);
+}

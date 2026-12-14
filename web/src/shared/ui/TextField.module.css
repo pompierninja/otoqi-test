@@ -1,0 +1,8 @@
+.input {
+  composes: box from './Field.module.css';
+  padding-inline-end: var(--space-4);
+}
+
+.input::placeholder {
+  color: var(--grey-400);
+}
