@@ -26,5 +26,5 @@ export function App() {
   if (restoring) {
     return <main aria-busy="true" />;
   }
-  return session ? <AppShell /> : <LoginPage />;
+  return session ? <AppShell role={session.role} /> : <LoginPage />;
 }
