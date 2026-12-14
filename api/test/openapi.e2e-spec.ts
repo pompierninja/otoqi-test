@@ -16,6 +16,7 @@ import {
   DOCS_PATH,
 } from '../src/app.constants.js';
 import { ErrorResponse } from '../src/common/errors/error.response.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { Country, TransportStatus } from '../src/generated/prisma/enums.js';
 import { AUTH_ROUTE, AuthPath, REFRESH_COOKIE } from '../src/modules/auth/auth.constants.js';
 import { TokenResponse } from '../src/modules/auth/dto/token.response.js';
@@ -23,6 +24,13 @@ import type { ListTransportsQuery } from '../src/modules/transports/dto/list-tra
 import { TransportResponse } from '../src/modules/transports/dto/transport.response.js';
 import { UpdateTransportStatusDto } from '../src/modules/transports/dto/update-transport-status.dto.js';
 import {
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_SORT,
+  LINK_HEADER,
+  MAX_PAGE_SIZE,
+  MIN_PAGE_SIZE,
+  SORT_FIELDS,
+  TOTAL_COUNT_HEADER,
   TRANSPORT_ID_PARAM,
   TRANSPORTS_ROUTE,
 } from '../src/modules/transports/transports.constants.js';
@@ -61,7 +69,13 @@ const jsonBodyOf = (schema: object) => ({
 const TOKEN = jsonBodyOf(schemaOf(TokenResponse));
 const ERROR = jsonBodyOf(schemaOf(ErrorResponse));
 const TRANSPORT = jsonBodyOf(schemaOf(TransportResponse));
-const TRANSPORTS = jsonBodyOf({ type: 'array', items: schemaOf(TransportResponse) });
+const TRANSPORTS = {
+  ...jsonBodyOf({ type: 'array', items: schemaOf(TransportResponse) }),
+  headers: {
+    [TOTAL_COUNT_HEADER]: { description: ANY_STRING, schema: { type: 'integer' } },
+    [LINK_HEADER]: { description: ANY_STRING, schema: { type: 'string' } },
+  },
+};
 const NO_BODY = { description: ANY_STRING };
 
 const AUTH_OPERATIONS = {
@@ -88,20 +102,28 @@ const TRANSPORTS_PATH = `${API_ROOT}/${TRANSPORTS_ROUTE}`;
 // OpenAPI writes a path parameter in braces, where the route writes `:id`.
 const TRANSPORT_PATH = `${TRANSPORTS_PATH}/{${TRANSPORT_ID_PARAM}}`;
 
-const filterParameter = (name: keyof ListTransportsQuery, values: object) =>
-  ({
-    name,
-    in: 'query',
-    required: false,
-    schema: { type: 'string', enum: Object.values(values) },
-  }) satisfies ParameterObject;
+const listParameter = (name: keyof ListTransportsQuery, schema: object) =>
+  ({ name, in: 'query', required: false, schema }) satisfies ParameterObject;
+const enumSchema = (values: object) => ({ type: 'string', enum: Object.values(values) });
 
 const TRANSPORT_OPERATIONS = [
   {
     name: 'list',
     path: TRANSPORTS_PATH,
     method: 'get',
-    parameters: [filterParameter('status', TransportStatus), filterParameter('country', Country)],
+    parameters: [
+      listParameter('status', enumSchema(TransportStatus)),
+      listParameter('country', enumSchema(Country)),
+      listParameter('sort', { ...enumSchema(SORT_FIELDS), default: DEFAULT_SORT }),
+      listParameter('order', { ...enumSchema(Prisma.SortOrder), default: Prisma.SortOrder.asc }),
+      listParameter('limit', {
+        type: 'integer',
+        minimum: MIN_PAGE_SIZE,
+        maximum: MAX_PAGE_SIZE,
+        default: DEFAULT_PAGE_SIZE,
+      }),
+      { ...listParameter('cursor', { type: 'string' }), description: ANY_STRING },
+    ],
     requestBody: undefined,
     responses: {
       [HttpStatus.OK]: TRANSPORTS,

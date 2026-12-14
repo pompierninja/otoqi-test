@@ -48,6 +48,10 @@ model Transport {
   scheduled_at  DateTime        @db.Timestamptz
   country       Country
 
+  // The list's default order, alone and under each filter; id breaks ties.
+  @@index([scheduled_at, id])
+  @@index([status, scheduled_at, id])
+  @@index([country, scheduled_at, id])
   @@map("transports")
 }
 

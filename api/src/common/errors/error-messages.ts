@@ -13,6 +13,7 @@ export const ERROR_MESSAGES = {
   unauthorized: 'Unauthorized',
   forbidden,
   transportNotFound: 'Transport not found',
+  invalidCursor: 'Invalid cursor',
   tooManyRequests: 'Too many requests',
   internal: 'Internal server error',
 } as const;
