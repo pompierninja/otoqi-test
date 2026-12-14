@@ -69,8 +69,19 @@ These hold for every block and are what a review checks first.
 - Errors handled where something can be done about them, never swallowed.
 - TypeScript `strict`, no `any`, no non-null assertion without proof, no `@ts-ignore`, no disabled
   lint rule.
-- React: hooks unconditional and before any early return, complete effect dependencies with
-  cleanup, stable keys, no component defined inside another, derived state computed, not stored.
+
+**React**
+- Hooks unconditional and before any early return, complete effect dependencies with cleanup,
+  stable keys, no component defined inside another, derived state computed, not stored.
+- Server state lives in TanStack Query only. A read is a `useQuery` hook and a write a
+  `useMutation` hook, each in its own file in the feature's `hooks/`, its keys from the feature's
+  key factory. A component never calls an api module or `fetch` and never holds loading or error
+  state by hand.
+- A mutation updates or invalidates the queries it changes.
+- Components render. Logic that is not React (formatting, sorting, mapping an error to a message) is
+  a pure function in the feature's `helpers/`, one per file, unit-tested.
+- Client state stays local (`useState`); shared, it is a store read with `useSyncExternalStore`, as
+  the session is. No global state library.
 
 **Comments**: none by default; one line only for a why the code cannot show.
 
@@ -451,7 +462,8 @@ OTOQI's own identity, read from the CSS variables of otoqi.com and matched to it
   wordmark, the primary action and emphasis, its hover `#a31912` (`--red-700`); near-black `#191919`
   (`--grey-900`) for text and the dark button; `#4c4c4c` (`--grey-700`) for secondary text, `#999`
   for placeholders; `#e5e5e5` (`--grey-100`) for borders and hairlines; `#fafafa`
-  (`--grey_section`) for the table's header band and hovered rows.
+  (`--grey_section`) for the table's header band and hovered rows; `#f6f6f6` (`--grey-50`) behind
+  the login card.
 - **Buttons**, pills (`--button_radius: 100px`), medium-weight labels: primary filled red with white
   text; dark filled `#191919`; outline white with a 1.5px `#191919` border (logout, retry, reset).
   Hover darkens the fill or the border, never moves the button.
@@ -460,7 +472,7 @@ OTOQI's own identity, read from the CSS variables of otoqi.com and matched to it
   visible focus ring.
 - **Type**: their Centra No2 is licensed and served from their CDN, so it is neither hot-linked nor
   copied; DM Sans, a free geometric sans close to it, is self-hosted through Fontsource. Titles
-  follow their hero: a light weight in near-black, the key word bold in red ("Sign in",
+  follow their hero: a light weight in near-black, the key word bold in red ("Welcome back",
   "Transports"). `tabular-nums` for ids, plates and dates.
 - **Layout**: a white top bar with the red text wordmark (no OTOQI logo file), the role and an
   outline "Log out" pill on the right; generous white space; the table on white with hairlines and
@@ -472,7 +484,9 @@ OTOQI's own identity, read from the CSS variables of otoqi.com and matched to it
   the badge is the select itself: its closed face carries the tone of its current value.
 
 Screens:
-- **Login**: the wordmark, a light "Sign in" title with its bold red word, email
+- **Login**, a portal: on `--grey-50`, one white card centred in the viewport (about 400px, a 1px
+  `--grey-100` border, `--card-radius: 16px`, no shadow, a 16px gutter on a phone) holds the
+  wordmark, a light "Welcome back" title with its bold red word, email
   (`autocomplete="username"`, envelope icon) and password (`autocomplete="current-password"`, lock
   icon), a full-width red pill button, the error under the form (`role="alert"`): 401 or 400 →
   "Invalid email or password."; 429 → "Too many attempts. Try again in a minute."; anything else →
@@ -491,44 +505,55 @@ component, native controls styled to the tokens; `build.assetsInlineLimit: 0`, s
 ### 6.2 Tree
 
 Dependencies point `app → features → shared`; transports reaches auth only through
-`authorizedFetch` and `useCan`.
+`authorizedFetch` and `useCan`. Every feature has the same folders: `api/`, `hooks/`,
+`components/`, `helpers/` and `types/`, with `<feature>.constants.ts` and `<feature>.copy.ts`; auth
+adds `session/`, the store and its plumbing.
 
 ```
 web/
 ├── e2e/                                    Playwright flows
 ├── vite.config.ts                          /api proxy to API_PROXY_TARGET (default localhost:3000)
 └── src/
-    ├── main.tsx
+    ├── main.tsx                            the one QueryClient and its provider, above App
     ├── app/
     │   ├── App.tsx                         boot restore, then LoginPage or AppShell
-    │   └── AppShell.tsx                    QueryClientProvider born at login, top bar, TransportsPage
+    │   └── AppShell.tsx                    top bar, TransportsPage
     ├── features/
     │   ├── auth/
+    │   │   ├── auth.constants.ts           REFRESH_LOCK_NAME, AuthPath, the bearer header
+    │   │   ├── auth.copy.ts
     │   │   ├── api/authApi.ts
     │   │   ├── session/
     │   │   │   ├── sessionStore.ts         token, role, permissions; useSession()
     │   │   │   ├── refreshSession.ts       single flight inside navigator.locks
     │   │   │   └── authorizedFetch.ts      bearer, one refresh-and-retry on 401
-    │   │   ├── permissions.ts              Permission (contract mirror), useCan()
-    │   │   └── components/LoginPage.tsx
+    │   │   ├── hooks/
+    │   │   │   ├── useLogin.ts             mutation; clears the cache, then stores the session
+    │   │   │   ├── useLogout.ts            mutation; on 204, clears the session and the cache
+    │   │   │   └── useCan.ts
+    │   │   ├── helpers/loginErrorMessage.ts
+    │   │   ├── types/                      Role, Permission (contract mirrors), Session, Credentials
+    │   │   └── components/                 LoginPage, AccountControls (the role, Log out)
     │   └── transports/
+    │       ├── transports.constants.ts     APP_LOCALE, REFETCH_INTERVAL_MS, STATUS_TONE
+    │       ├── transports.copy.ts
     │       ├── api/
     │       │   ├── transportsApi.ts
     │       │   └── transportKeys.ts        query-key factory
     │       ├── hooks/
     │       │   ├── useTransports.ts
     │       │   └── useUpdateTransportStatus.ts
-    │       ├── model/                      framework-free code of the feature
-    │       │   ├── transport.ts            wire types and enums, mirroring the contract
+    │       ├── helpers/
     │       │   ├── sortTransports.ts
-    │       │   ├── format.ts               formatScheduledAt(), countryName(); Intl instances built once
-    │       │   └── statusTone.ts           STATUS_TONE: Record<TransportStatus, Tone>
+    │       │   ├── formatScheduledAt.ts    its Intl instance built once
+    │       │   └── countryName.ts          its Intl instance built once
+    │       ├── types/                      Transport, TransportStatus, Country (contract mirrors), SortKey, Tone
     │       └── components/                 TransportsPage, FilterBar, TransportTable, StatusBadge, StatusSelect
     ├── shared/
     │   ├── api/http.ts                     fetch, JSON, ApiError; knows nothing of auth
-    │   ├── ui/                             Button, Select, TextField
+    │   ├── ui/                             Button, Select, TextField, Wordmark, ErrorMessage
     │   └── styles/                         tokens.css, base.css
-    └── test/                               Vitest setup, MSW server and handlers, renderWithSession()
+    └── test/                               Vitest setup, MSW server, renderWithProviders()
 ```
 
 ### 6.3 Session
@@ -545,8 +570,11 @@ web/
 - A failed refresh clears the store and shows the login page.
 - Logout clears the store once the API answered 204; otherwise it shows the generic error, so a
   shared machine never keeps a live cookie behind a logged-out screen.
-- The `QueryClient` lives in `AppShell`: born at login, gone at logout, so the next user starts from
-  an empty cache.
+- One `QueryClient`, created in `main.tsx` above both screens. Login and logout are mutations
+  (`useLogin`, `useLogout`), and both clear its cache, so the next user starts from an empty one
+  however the previous session ended.
+- The boot refresh is an effect, deliberately not a query: a query's retry or refetch could replay
+  a rotated refresh secret, which the API reads as theft and answers by ending the session.
 
 ### 6.4 List and update
 
@@ -569,13 +597,14 @@ web/
 | Convenience | Call sites |
 |---|---|
 | `useSession(): Session \| null` | `App` (login or shell), the top bar |
+| `useLogin()`, `useLogout()` | `LoginPage`, the top bar's "Log out" |
 | `useCan(permission): boolean` | the row's status cell: `StatusSelect` or `StatusBadge`, no role named |
 | `transportKeys.all`, `transportKeys.list(filters)` | `useTransports` reads `list`, the mutation invalidates `all` |
 | `authorizedFetch<T>(path, init?)` | `transportsApi.list`, `transportsApi.updateStatus` |
 | `http<T>(path, init?)`, `ApiError` | `authApi`, `authorizedFetch` |
 | `formatScheduledAt(iso)`, `countryName(code)` | the table cells, the country filter |
 | `STATUS_TONE` | `StatusBadge`, `StatusSelect`; a status without a tone does not compile |
-| `renderWithSession(ui, { permissions })` | the table and select tests |
+| `renderWithProviders(ui, options?)` | every page test: a fresh `QueryClient`; with `permissions`, the table and select tests |
 
 Left out: a `<Can>` component, a `useAuth` context over the store, a generic `useApiQuery`.
 
