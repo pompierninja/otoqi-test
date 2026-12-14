@@ -104,7 +104,7 @@ resource "google_cloud_run_v2_job" "release" {
 
   template {
     template {
-      service_account = google_service_account.runtime.email
+      service_account = google_service_account.release.email
 
       volumes {
         name = local.cloud_sql_volume
@@ -156,7 +156,7 @@ resource "google_cloud_run_v2_job" "release" {
 
   depends_on = [
     google_project_service.apis,
-    google_project_iam_member.runtime_cloudsql_client,
-    google_secret_manager_secret_iam_member.runtime_database_password,
+    google_project_iam_member.release_cloudsql_client,
+    google_secret_manager_secret_iam_member.release_database_password,
   ]
 }

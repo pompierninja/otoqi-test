@@ -455,9 +455,10 @@ terraform apply
 ```
 
 The apply enables the APIs it needs, then creates the Cloud SQL instance (several minutes), the two
-secrets, the image registry, the runtime and deployer accounts, the federation that lets this
-repository's deploy workflow, run by a push to `main`, act as the deployer, and the `otoqi-api`
-service and `otoqi-release` job. Both start on Google's sample image until CI deploys the API's.
+secrets, the image registry, the runtime, release and deployer accounts, the federation that lets
+this repository's deploy workflow, run by a push to `main`, act as the deployer, and the `otoqi-api`
+service and `otoqi-release` job, each running as its own account. Both start on Google's sample
+image until CI deploys the API's.
 
 The deploy job reads five values. They are repository variables, not secrets: federation needs no
 key. From `infra/`:
@@ -471,7 +472,7 @@ gh variable set GCP_REGISTRY --body "$(terraform output -raw registry)"
 ```
 
 `terraform output` also gives the service URL, which Netlify's proxy points at, the service and job
-names, the runtime account and the Cloud SQL connection name.
+names, the runtime and release accounts and the Cloud SQL connection name.
 
 Last, the Netlify site `otoqi-test` is linked to this repository, with deploy previews turned off in
 its settings: a pull request's preview would serve unreviewed code in front of the production API,

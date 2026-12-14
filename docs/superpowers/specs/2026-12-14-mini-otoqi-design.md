@@ -788,7 +788,7 @@ filters), and every change answers a moment a user lives through.
 | Information leaks | generic 500, no stack trace, no `X-Powered-By`, explicit `select` |
 | Public API reference | it describes the brief's own contract and holds no secret; Swagger UI's assets are checked against helmet's CSP |
 | Clickjacking, sniffing | `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`; the `.app` TLD is HSTS-preloaded |
-| Secret exposure | Secret Manager into Cloud Run at pinned versions; the Terraform state bucket private and owner-only; `.env` gitignored; CI through WIF, no key file, and only `ci.yml` run by a push to `main` may take the deployer's identity |
+| Secret exposure | Secret Manager into Cloud Run at pinned versions, each account granted only the secrets it reads (the release job's never the JWT secret); the Terraform state bucket private and owner-only; `.env` gitignored; CI through WIF, no key file, and only `ci.yml` run by a push to `main` may take the deployer's identity |
 | Database reach | dedicated Cloud SQL instance, no authorised networks, TLS only, Cloud Run's socket |
 | Supply chain | lockfiles, `npm ci`, actions pinned to commit SHAs, workflow token read-only except the deploy job's `id-token` |
 
@@ -854,16 +854,18 @@ generated passwords, so it is treated as a secret store):
 - Secrets `otoqi-jwt-secret` and `otoqi-database-password`, mounted in Cloud Run at pinned version
   numbers; the other database variables are plain: `DATABASE_HOST=/cloudsql/<connection name>`,
   `DATABASE_USER`, `DATABASE_NAME`.
-- Runtime service account: `cloudsql.client`, and `secretAccessor` on those two secrets only.
+- Runtime service account, the API's: `cloudsql.client`, and `secretAccessor` on those two secrets
+  only. Release service account, the job's: `cloudsql.client`, and `secretAccessor` on the database
+  password only, so the migrations and the seed never run with the JWT secret within reach.
 - Artifact Registry repository.
 - Cloud Run service `otoqi-api`: public, min 0 / max 3, 512 MiB, `cpu_idle`, `startup_cpu_boost`,
-  Cloud SQL volume. Cloud Run job `otoqi-release`: same image, account and socket. Both start on a
-  public placeholder image and ignore image changes: CI owns the image.
+  Cloud SQL volume. Cloud Run job `otoqi-release`: same image and socket, its own account. Both start
+  on a public placeholder image and ignore image changes: CI owns the image.
 - Workload Identity pool and provider restricted to the repository's and owner's immutable ids, to
   `refs/heads/main`, to the deploy workflow itself (`workflow_ref`, `ci.yml` at `main`) and to a
   `push` event, so no other workflow or trigger on `main` mints deploy credentials; a deployer
-  account with `run.developer`, `artifactregistry.writer`, `iam.serviceAccountUser` on the runtime
-  account.
+  account with `run.developer`, `artifactregistry.writer`, and `iam.serviceAccountUser` on the
+  runtime and release accounts, since a rollout acts as the account the service or the job runs as.
 
 The workflow: `permissions: contents: read` at the top, `id-token: write` on the deploy job only;
 the deploy job in a `concurrency` group without cancellation, so stacked pull requests merged one
