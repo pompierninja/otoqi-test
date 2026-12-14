@@ -1,0 +1,46 @@
+.cell {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+/* For an admin the badge is the select: its closed face wears the tone of its value. */
+.control {
+  composes: badge from './StatusBadge.module.css';
+  position: relative;
+  padding: 0;
+}
+
+.control:has(.select:disabled) {
+  opacity: var(--disabled-opacity);
+}
+
+.select {
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3) calc(var(--space-3) + var(--text-sm));
+  border: none;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+
+.select:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 var(--border-width) currentcolor;
+}
+
+.select:disabled {
+  cursor: progress;
+}
+
+/* Over the select's padding; clicks go through to the select. */
+.caret {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-2);
+  margin-block: auto;
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
