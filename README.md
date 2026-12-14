@@ -290,7 +290,7 @@ Built in thirteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 1 | API skeleton: validated config, uniform errors, CI |
 | ✅ | 2 | Database: Prisma schema, migrations, Testcontainers |
 | ✅ | 3 | Seed: the demo accounts and the 230 transports |
-| ⏳ | 4 | Authorization: permission matrix, deny by default |
+| ✅ | 4 | Authorization: permission matrix, deny by default |
 | ⏳ | 5 | Authentication: login, sessions, refresh, logout |
 | ⏳ | 6 | Transports API: list, filters, status update |
 | ⏳ | 7 – 9 | Web app: design tokens, session, transport list |
