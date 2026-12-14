@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import type { EnvironmentVariables } from '../config/env.validation.js';
+import type { EnvironmentVariables } from '../config/environment-variables.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { DB_POOL_SIZE } from './database.constants.js';
 import { databaseUrl } from './database-url.js';

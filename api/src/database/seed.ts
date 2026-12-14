@@ -1,20 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { hash } from 'argon2';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
-import { type Country, Role, type TransportStatus } from '../generated/prisma/enums.js';
+import type { Country, TransportStatus } from '../generated/prisma/enums.js';
 import { ARGON2_OPTIONS } from '../modules/auth/auth.constants.js';
+import { DEMO_USERS } from './demo-users.js';
 
 const TRANSPORTS_CSV = new URL('./seed-data/transports.csv', import.meta.url);
 const LINE_BREAK = /\r?\n/;
 const FIELD_SEPARATOR = ';';
 const FIELDS_PER_LINE = 8;
 const FIRST_ROW_LINE_NUMBER = 2;
-
-// The brief's test accounts: it publishes their passwords.
-export const DEMO_USERS = [
-  { email: 'admin@otoqi.com', password: 'Admin2024!', role: Role.admin },
-  { email: 'viewer@otoqi.com', password: 'Viewer2024!', role: Role.viewer },
-] as const;
 
 export async function seedDatabase(prisma: PrismaClient): Promise<void> {
   const transports = parseTransportsCsv(await readFile(TRANSPORTS_CSV, 'utf8'));

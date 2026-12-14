@@ -13,10 +13,12 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ERROR_MESSAGES } from '../../common/errors/error-messages.js';
-import { AUTH_ROUTE, AuthPath, REFRESH_COOKIE, SECOND_MS } from './auth.constants.js';
-import { AuthService, type IssuedSession } from './auth.service.js';
+import { SECOND_MS } from '../../common/constants/time.constants.js';
+import { AUTH_ROUTE, AuthPath, REFRESH_COOKIE } from './auth.constants.js';
+import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import type { TokenResponse } from './dto/token.response.js';
+import type { IssuedSession } from './types/issued-session.js';
 
 @Controller(AUTH_ROUTE)
 export class AuthController {
