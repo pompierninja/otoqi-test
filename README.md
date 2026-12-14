@@ -325,11 +325,11 @@ and its OpenAPI document at `/api/docs-json`; the deployed one is at
 | `POST` | `/auth/login` | public | `200` token, role, expiry, permissions + cookie | `400` `401` `429` |
 | `POST` | `/auth/refresh` | refresh cookie | `200` new token + rotated cookie | `401` |
 | `POST` | `/auth/logout` | refresh cookie | `204` | |
-| `GET` | `/transports?status=&country=` | `transports:read` | `200` the transports, filters combinable | `400` `401` `403` |
+| `GET` | `/transports?status=&country=&sort=&order=&limit=&cursor=` | `transports:read` | `200` one page of transports; its total and next page in headers | `400` `401` `403` |
 | `PATCH` | `/transports/:id` | `transports:update-status` | `200` the updated transport | `400` `401` `403` `404` |
 
-A transport has the dataset's eight fields, and the list comes ordered by `scheduled_at`, then `id`.
-`status` is one of `Start`, `inGoing`, `Finish`, `atRisk`; `country` one of `FR`, `DE`, `IT`, `ES`.
+A transport has the dataset's eight fields. `status` is one of `Start`, `inGoing`, `Finish`,
+`atRisk`; `country` one of `FR`, `DE`, `IT`, `ES`.
 
 ```json
 {
@@ -344,12 +344,30 @@ A transport has the dataset's eight fields, and the list comes ordered by `sched
 }
 ```
 
+The list comes one page at a time. Every parameter is optional, and they combine:
+
+| Parameter | Values | Default |
+|---|---|---|
+| `status`, `country` | the filters, values above | all transports |
+| `sort` | any of the eight fields | `scheduled_at` |
+| `order` | `asc`, `desc` | `asc` |
+| `limit` | 1 to 100 | 50 |
+| `cursor` | opaque: copy it from the `Link` header | the first page |
+
+The body is the page, an array as the brief has it. `X-Total-Count` gives how many transports match
+the filters, and `Link: <…>; rel="next"` the next page, the same request with its cursor, until the
+last page. `id` breaks ties; names sort as a reader expects, accents included; statuses and
+countries sort in the order above. The cursor holds the last row's position, so a page never skips
+or repeats a row when a status changes in between. A bad value answers 400, a malformed cursor
+`400 {"error":"Invalid cursor"}`.
+
 Against the local API, a cookie jar keeps the refresh token as a browser would: `-c` stores what
 the API sets, `-b` sends it back. `jq` keeps the access token from the login's body, and the
 transport calls send it as `Authorization: Bearer <token>`.
 
 ```bash
-API=http://localhost:3000/api/v1   # or the deployed API, https://otoqi-test.netlify.app/api/v1
+ORIGIN=http://localhost:3000   # or the deployed site, https://otoqi-test.netlify.app
+API=$ORIGIN/api/v1
 
 # Log in: the refresh cookie in the jar, the access token in $TOKEN
 TOKEN=$(curl -s -c cookies.txt -H 'Content-Type: application/json' \
@@ -357,6 +375,14 @@ TOKEN=$(curl -s -c cookies.txt -H 'Content-Type: application/json' \
 
 # List the transports at risk in France; each filter is optional
 curl -H "Authorization: Bearer $TOKEN" "$API/transports?status=atRisk&country=FR"
+
+# One page of 20 French transports by driver name; -i shows the total and the next page
+curl -i -H "Authorization: Bearer $TOKEN" "$API/transports?country=FR&sort=driver_name&limit=20"
+
+# Follow the Link header to the next page: a path on the same origin
+NEXT=$(curl -s -o /dev/null -D - -H "Authorization: Bearer $TOKEN" \
+  "$API/transports?country=FR&sort=driver_name&limit=20" | sed -nE 's/^[Ll]ink: <([^>]+)>.*/\1/p')
+curl -i -H "Authorization: Bearer $TOKEN" "$ORIGIN$NEXT"
 
 # Update a transport's status, as the admin: 200 and the updated transport
 curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
@@ -367,6 +393,14 @@ curl -b cookies.txt -c cookies.txt -X POST "$API/auth/refresh"
 
 # Log out: 204, the session ends and the jar drops the cookie
 curl -b cookies.txt -c cookies.txt -X POST -w '%{http_code}\n' "$API/auth/logout"
+```
+
+The paged call answers, among its headers:
+
+```http
+HTTP/1.1 200 OK
+X-Total-Count: 72
+Link: </api/v1/transports?country=FR&sort=driver_name&limit=20&cursor=eyJ2YWx1ZSI6IkVtbWEgRHVyYW5kIiwiaWQiOiJUUlAtMjEwIn0>; rel="next"
 ```
 
 Logged in as the viewer, the same update answers `403 {"error":"Forbidden — admin role required"}`;
@@ -494,7 +528,7 @@ netlify.toml             Netlify: the web app's build, the /api proxy, the secur
 
 ## Roadmap
 
-Built in fifteen blocks, one pull request each, every one reviewed before it is merged.
+Built in sixteen blocks, one pull request each, every one reviewed before it is merged.
 
 | | Block | |
 |:---:|:---:|---|
@@ -506,6 +540,7 @@ Built in fifteen blocks, one pull request each, every one reviewed before it is 
 | ✅ | 5 | Authentication: login, sessions, refresh, logout |
 | ✅ | 5b | API reference: OpenAPI document and Swagger UI |
 | ✅ | 6 | Transports API: list, filters, status update |
+| ✅ | 6b | Pagination: keyset cursor, server-side sort, total and next link |
 | ✅ | 7 | Web skeleton: OTOQI's look, controls, HTTP client |
 | ✅ | 8 | Web auth: session, refresh, sign-in |
 | ⏳ | 9 | Web transports: list, filters, status update |
