@@ -1,13 +1,19 @@
+/* An action inside it is a compact pill, so it never outgrows the message. */
 .alert {
+  --button-height: var(--compact-control-height);
+  --button-padding: var(--space-4);
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--input-radius);
   background: var(--tone-tint);
   color: var(--tone-ink);
   font-size: var(--text-sm);
+  white-space: normal;
 }
 
 .alert[data-tone='error'] {
@@ -20,12 +26,15 @@
   --tone-tint: var(--grey-50);
 }
 
+/* The icon stays with the first line of the message; an action wraps under them, never between. */
+.body {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
 .icon {
   flex: none;
   font-size: var(--icon-size);
-}
-
-/* The message takes the line, and an action wraps under it rather than squeezing it. */
-.message {
-  flex: 1 1 12rem;
 }

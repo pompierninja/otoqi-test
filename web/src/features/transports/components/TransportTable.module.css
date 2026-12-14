@@ -1,11 +1,15 @@
-/* Scrolls both ways inside its card, so the header stays in view above the rows. */
+/* Scrolls both ways inside its card above the breakpoint, so the header stays in view; below it,
+   sideways only. Its sticky cells stack among themselves, under the top bar. */
 .card {
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
+  isolation: isolate;
   border: var(--border-width) solid var(--grey-100);
   border-radius: var(--card-radius);
   background: var(--white);
+  scrollbar-color: var(--grey-100) transparent;
+  scrollbar-width: thin;
 }
 
 /* Separate borders: collapsed ones would scroll away from the sticky header. */
@@ -20,30 +24,136 @@
 
 .table th,
 .table td {
-  padding: var(--space-3) var(--space-4);
+  padding-inline: var(--space-4);
   border-block-end: var(--border-width) solid var(--grey-100);
+  font-weight: var(--weight-regular);
   text-align: start;
 }
 
+/* A quiet band: the labels step back so the rows lead. */
 .table thead th {
   position: sticky;
   inset-block-start: 0;
-  z-index: 1;
+  z-index: 2;
+  height: var(--header-row-height);
   background: var(--grey-section);
   color: var(--grey-700);
   font-weight: var(--weight-medium);
 }
 
-.table tbody th {
-  font-weight: var(--weight-medium);
+.table tbody tr {
+  height: var(--row-height);
+  background-color: var(--white);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.table tbody tr:hover {
+  background-color: var(--grey-section);
 }
 
 .table tbody tr:last-child > * {
   border-block-end: none;
 }
 
-.table tbody tr:hover {
-  background: var(--grey-section);
+/* The ID stays in view while the row scrolls sideways; it wears its row's background. */
+.table tbody th,
+.table thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+}
+
+.table tbody th {
+  z-index: 1;
+  background-color: inherit;
+  color: var(--grey-900);
+  font-weight: var(--weight-medium);
+}
+
+.table thead th:first-child {
+  z-index: 3;
+}
+
+/* Codes read character by character: a little air between them. */
+.code {
+  letter-spacing: var(--tracking-code);
+}
+
+.time {
+  color: var(--grey-700);
+}
+
+/* The page before stays, dimmed, while the one asked for loads; the first page fades in once. */
+.rows {
+  animation: rows-in var(--duration-base) var(--ease-out);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.rows[data-stale] {
+  opacity: var(--busy-opacity);
+}
+
+@keyframes rows-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A row whose status was just saved lights up, then settles. */
+.table tbody tr:has([data-saved]) {
+  animation: saved var(--duration-highlight) var(--ease-out);
+}
+
+@keyframes saved {
+  from {
+    background-color: var(--green-50);
+  }
+}
+
+/* What stays casts a short shade on what scrolls under it, once the scroll begins. Each stuck cell
+   draws its own piece; the pieces are plain rectangles, so they tile without a seam. */
+.table thead th::after,
+.table tbody th::after,
+.table thead th:first-child::before {
+  position: absolute;
+  opacity: 0;
+  content: '';
+  pointer-events: none;
+}
+
+.table thead th::after {
+  inset-inline: 0;
+  inset-block-start: 100%;
+  block-size: var(--lift-size);
+  background: linear-gradient(var(--lift-shade), transparent);
+}
+
+.table tbody th::after,
+.table thead th:first-child::before {
+  inset-block: 0;
+  inset-inline-start: 100%;
+  inline-size: var(--lift-size);
+  background: linear-gradient(to right, var(--lift-shade), transparent);
+}
+
+@supports (animation-timeline: scroll()) {
+  .table thead th::after {
+    animation: lift linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0 var(--lift-distance);
+  }
+
+  .table tbody th::after,
+  .table thead th:first-child::before {
+    animation: lift linear both;
+    animation-timeline: scroll(nearest inline);
+    animation-range: 0 var(--lift-distance);
+  }
+}
+
+@keyframes lift {
+  to {
+    opacity: 1;
+  }
 }
 
 .sortButton {
@@ -56,6 +166,7 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out);
 }
 
 .sortButton:hover {
@@ -63,7 +174,7 @@
 }
 
 .sortIcon {
-  color: var(--grey-400);
+  color: var(--grey-600);
 }
 
 [aria-sort] > .sortButton,

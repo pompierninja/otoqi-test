@@ -5,6 +5,8 @@
   --red-700: #a31912;
   --grey-900: #191919;
   --grey-700: #4c4c4c;
+  /* Placeholders and quiet icons: their #999 falls under 4.5:1 on white, their #666 clears it. */
+  --grey-600: #666;
   --grey-400: #999;
   --grey-100: #e5e5e5;
   --grey-50: #f6f6f6;
@@ -18,8 +20,10 @@
 
   --font-sans: 'DM Sans Variable', system-ui, sans-serif;
   --weight-light: 300;
+  --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 700;
+  --weight-heavy: 800;
 
   --text-sm: 0.875rem;
   --text-md: 1rem;
@@ -29,6 +33,9 @@
   --leading-tight: 1.15;
   --leading-normal: 1.5;
   --tracking-tight: -0.02em;
+  /* Their logotype sets its capitals wide apart; the text wordmark follows. */
+  --tracking-wordmark: 0.16em;
+  --tracking-code: 0.03em;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -39,11 +46,24 @@
   --space-7: 3rem;
   --space-8: 4rem;
 
+  --content-max-width: 90rem;
+  --page-gutter: var(--space-4);
+  --shell-height: auto;
+  --top-bar-height: 4rem;
+  --row-height: 3.5rem;
+  --header-row-height: 2.75rem;
+  --badge-width: 5.5rem;
+  --cell-message-width: 15rem;
+
   --button-radius: 100px;
   --input-radius: 8px;
   --popover-radius: 12px;
   --card-radius: 16px;
   --control-height: 3rem;
+  /* As their own header's pills: for actions beside content rather than the content's own. */
+  --compact-control-height: 2.5rem;
+  --button-height: var(--control-height);
+  --button-padding: var(--space-5);
   --option-height: 2.5rem;
   --trigger-size: 2rem;
   --icon-size: 1.25rem;
@@ -51,17 +71,47 @@
   --flag-radius: 2px;
   /* A white band would melt into the page without it. */
   --flag-edge: color-mix(in srgb, var(--grey-900) 15%, transparent);
-  /* One soft layer close to the surface, one wider and fainter: it floats without a hard edge. */
-  --shadow-popover:
-    0 2px 4px color-mix(in srgb, var(--grey-900) 6%, transparent),
-    0 12px 32px color-mix(in srgb, var(--grey-900) 12%, transparent);
+
   --border-width: 1px;
   --outline-border-width: 1.5px;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+  --focus-halo-width: 3px;
+  --focus-halo: color-mix(in srgb, var(--grey-900) 12%, transparent);
+  --error-halo: color-mix(in srgb, var(--red-500) 18%, transparent);
   --disabled-opacity: 0.4;
+  --busy-opacity: 0.55;
+  --pressed-scale: 0.97;
+
+  /* Elevation, in near-black only: one soft layer close to the surface, one wider and fainter. */
+  --shadow-raised:
+    0 1px 2px color-mix(in srgb, var(--grey-900) 4%, transparent),
+    0 8px 24px color-mix(in srgb, var(--grey-900) 6%, transparent);
+  --shadow-popover:
+    0 2px 4px color-mix(in srgb, var(--grey-900) 6%, transparent),
+    0 12px 32px color-mix(in srgb, var(--grey-900) 12%, transparent);
+  /* Cast by what stays in place over what scrolls under it. */
+  --shadow-over-block: 0 6px 12px -6px color-mix(in srgb, var(--grey-900) 18%, transparent);
+  --lift-size: 0.5rem;
+  --lift-shade: color-mix(in srgb, var(--grey-900) 8%, transparent);
+  /* How far a scroll goes before the shade is whole. */
+  --lift-distance: var(--space-6);
+
   --duration-fast: 150ms;
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --duration-base: 200ms;
   --duration-spin: 800ms;
+  --duration-pulse: 1.6s;
+  --duration-highlight: 1.6s;
   --duration-confirm: 2.4s;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The one breakpoint. Below it (phones, short windows) the page scrolls and the table scrolls
+   sideways in its card; above it the page holds the viewport and the table scrolls inside its card,
+   so its header and its pages stay in view. */
+@media (min-width: 48rem) and (min-height: 40rem) {
+  :root {
+    --page-gutter: var(--space-6);
+    --shell-height: 100dvh;
+  }
 }

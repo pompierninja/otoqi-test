@@ -5,10 +5,11 @@ import { Button } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { Spinner } from '../../../shared/ui/Spinner';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
+import { UI_COPY } from '../../../shared/ui/ui.copy';
 import { VisuallyHidden } from '../../../shared/ui/VisuallyHidden';
 import { isFiltered } from '../helpers/isFiltered';
 import { useTransports } from '../hooks/useTransports';
-import { DEFAULT_SORT, PAGE_SIZE } from '../transports.constants';
+import { DEFAULT_SORT, PAGE_SIZE, REFETCH_INTERVAL_SECONDS } from '../transports.constants';
 import { TRANSPORTS_COPY } from '../transports.copy';
 import type { Sort } from '../types/sort';
 import type { TransportFilters } from '../types/transportFilters';
@@ -36,6 +37,7 @@ export function TransportsPage() {
     limit: PAGE_SIZE,
     cursor: cursors.at(-1),
   });
+  const showsTable = isPending || (page !== undefined && page.total > 0);
 
   function handleFiltersChange(next: TransportFilters): void {
     setFilters(next);
@@ -65,11 +67,19 @@ export function TransportsPage() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>
-        <strong className={styles.keyWord}>{TRANSPORTS_COPY.title}</strong>
-        {page && ` ${page.total}`}
-      </h1>
-      <FilterBar filters={filters} onChange={handleFiltersChange} />
+      <title>{UI_COPY.documentTitle(TRANSPORTS_COPY.title)}</title>
+      <header className={styles.header}>
+        <div className={styles.heading}>
+          <h1 className={styles.title}>
+            <strong className={styles.keyWord}>{TRANSPORTS_COPY.title}</strong>
+            {page && ` ${page.total}`}
+          </h1>
+          <p className={styles.description}>
+            {TRANSPORTS_COPY.description(REFETCH_INTERVAL_SECONDS)}
+          </p>
+        </div>
+        <FilterBar filters={filters} onChange={handleFiltersChange} />
+      </header>
       {isError && (
         <Alert
           action={
@@ -107,18 +117,28 @@ export function TransportsPage() {
         ) : (
           <EmptyState icon={TruckIcon} message={TRANSPORTS_COPY.empty} />
         ))}
-      {(isPending || (page && page.total > 0)) && (
-        <TransportTable transports={page?.transports} sort={sort} onSortChange={handleSortChange} />
-      )}
-      {page && page.total > 0 && (
-        <Pagination
-          pageIndex={cursors.length}
-          total={page.total}
-          // The page on screen may be the one before: its cursor would lead to it again.
-          nextCursor={isPlaceholderData ? null : page.nextCursor}
-          onPrevious={handlePrevious}
-          onNext={handleNext}
-        />
+      {showsTable && (
+        <>
+          <TransportTable
+            transports={page?.transports}
+            stale={isPlaceholderData}
+            sort={sort}
+            onSortChange={handleSortChange}
+          />
+          {/* Held from the first load, so the pages arriving move nothing. */}
+          <div className={styles.footer}>
+            {page && (
+              <Pagination
+                pageIndex={cursors.length}
+                total={page.total}
+                // The page on screen may be the one before: its cursor would lead to it again.
+                nextCursor={isPlaceholderData ? null : page.nextCursor}
+                onPrevious={handlePrevious}
+                onNext={handleNext}
+              />
+            )}
+          </div>
+        </>
       )}
     </main>
   );

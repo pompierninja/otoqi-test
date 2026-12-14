@@ -1,4 +1,4 @@
-import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/dm-sans/opsz.css';
 import './shared/styles/tokens.css';
 import './shared/styles/base.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

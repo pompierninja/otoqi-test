@@ -9,11 +9,7 @@ describe('formatScheduledAt', () => {
   ])(
     "formats a UTC instant in the viewer's zone with its abbreviation (%s)",
     (iso, date, time, zone) => {
-      const formatted = formatScheduledAt(iso);
-
-      expect(formatted).toContain(date);
-      expect(formatted).toContain(time);
-      expect(formatted).toContain(zone);
+      expect(formatScheduledAt(iso)).toEqual({ date, time: `${time} ${zone}` });
     },
   );
 });

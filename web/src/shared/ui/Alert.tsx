@@ -13,10 +13,10 @@ export function Alert({ tone = AlertTone.Error, action, children }: AlertProps) 
   const ToneIcon = TONE_ICON[tone];
   return (
     <div className={styles.alert} data-tone={tone}>
-      <ToneIcon className={styles.icon} aria-hidden />
-      <p role="alert" className={styles.message}>
-        {children}
-      </p>
+      <div className={styles.body}>
+        <ToneIcon className={styles.icon} aria-hidden />
+        <p role="alert">{children}</p>
+      </div>
       {action}
     </div>
   );

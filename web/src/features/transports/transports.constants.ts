@@ -7,7 +7,10 @@ import { TransportStatus } from './types/transportStatus';
 
 // en-GB names a European zone by its abbreviation (CEST), where en-US writes GMT+2.
 export const APP_LOCALE = 'en-GB';
-export const REFETCH_INTERVAL_MS = 30_000;
+const MS_PER_SECOND = 1000;
+// Said on the page, so it is counted in seconds once.
+export const REFETCH_INTERVAL_SECONDS = 30;
+export const REFETCH_INTERVAL_MS = REFETCH_INTERVAL_SECONDS * MS_PER_SECOND;
 
 export const TRANSPORTS_PATH = '/transports';
 export const PAGE_SIZE = 50;

@@ -5,6 +5,7 @@ import { Button } from '../../../shared/ui/Button';
 import { Spinner } from '../../../shared/ui/Spinner';
 import { TextField } from '../../../shared/ui/TextField';
 import { AlertTone, ButtonVariant } from '../../../shared/ui/ui.constants';
+import { UI_COPY } from '../../../shared/ui/ui.copy';
 import { Wordmark } from '../../../shared/ui/Wordmark';
 import { AUTH_ERRORS, LOGIN_COPY } from '../auth.copy';
 import { loginErrorMessage } from '../helpers/loginErrorMessage';
@@ -29,17 +30,23 @@ export function LoginPage() {
 
   return (
     <main className={styles.page}>
+      <title>{UI_COPY.documentTitle(LOGIN_COPY.screen)}</title>
       <div className={styles.card}>
         <Wordmark />
-        <h1 className={styles.title}>
-          {LOGIN_COPY.title} <strong className={styles.keyWord}>{LOGIN_COPY.titleKeyWord}</strong>
-        </h1>
+        <div className={styles.heading}>
+          <h1 className={styles.title}>
+            {LOGIN_COPY.title} <strong className={styles.keyWord}>{LOGIN_COPY.titleKeyWord}</strong>
+          </h1>
+          <p className={styles.productLine}>{LOGIN_COPY.productLine}</p>
+        </div>
         {sessionEnded && !errorMessage && (
           <Alert tone={AlertTone.Info}>{LOGIN_COPY.sessionEnded}</Alert>
         )}
         <form className={styles.form} onSubmit={handleSubmit}>
           <TextField
             ref={emailRef}
+            // The page has one task, so the cursor waits where it starts.
+            autoFocus
             label={LOGIN_COPY.email}
             icon={EnvelopeSimpleIcon}
             type="email"

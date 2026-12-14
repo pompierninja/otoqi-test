@@ -17,8 +17,8 @@
 }
 
 .item[data-focus-visible] {
-  outline: var(--focus-ring-width) solid var(--grey-900);
-  outline-offset: calc(-1 * var(--focus-ring-width));
+  outline: var(--outline-border-width) solid var(--grey-900);
+  outline-offset: calc(-1 * var(--outline-border-width));
 }
 
 .item[data-selected] {
