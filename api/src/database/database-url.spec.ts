@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { databaseUrl } from './database-url.js';
+import { databaseUrl, databaseUrlFromEnvironment } from './database-url.js';
 
 const DATABASE = {
   DATABASE_PORT: 5432,
@@ -24,5 +24,24 @@ describe('databaseUrl', () => {
     ).toBe(
       'postgresql://otoqi:secret@localhost:5432/otoqi?host=%2Fcloudsql%2Fproject%3Aregion%3Ainstance',
     );
+  });
+});
+
+describe('databaseUrlFromEnvironment', () => {
+  const ENVIRONMENT = {
+    DATABASE_HOST: 'db.internal',
+    DATABASE_USER: 'otoqi',
+    DATABASE_PASSWORD: 'secret',
+    DATABASE_NAME: 'otoqi',
+  };
+
+  it('reads the database variables, the port defaulting to 5432', () => {
+    expect(databaseUrlFromEnvironment(ENVIRONMENT)).toBe(
+      'postgresql://otoqi:secret@db.internal:5432/otoqi',
+    );
+  });
+
+  it.each(Object.keys(ENVIRONMENT))('names a missing %s', (name) => {
+    expect(() => databaseUrlFromEnvironment({ ...ENVIRONMENT, [name]: undefined })).toThrow(name);
   });
 });

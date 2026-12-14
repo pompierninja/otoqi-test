@@ -14,6 +14,8 @@ RUN npx prisma generate && npm run build && npm prune --omit=dev
 
 FROM base
 ENV NODE_ENV=production
+# The release job runs through npm, which would otherwise check the registry for its own updates.
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules

@@ -1,7 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import type { TestProject } from 'vitest/node';
+import { seedDatabase } from '../src/database/seed.js';
+import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const POSTGRES_IMAGE = 'postgres:17-alpine';
 
@@ -23,6 +26,11 @@ export default async function setup(project: TestProject) {
   await promisify(execFile)('npx', ['prisma', 'migrate', 'deploy'], {
     env: { ...process.env, ...databaseEnvironment },
   });
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: container.getConnectionUri() }),
+  });
+  await seedDatabase(prisma);
+  await prisma.$disconnect();
   project.provide('databaseEnvironment', databaseEnvironment);
   return () => container.stop();
 }
