@@ -213,6 +213,7 @@ Rules:
 ```prisma
 enum Role            { admin viewer }
 enum TransportStatus { Start inGoing Finish atRisk }
+/// ISO 3166-1 alpha-2
 enum Country         { FR DE IT ES }
 
 model User {
@@ -396,6 +397,8 @@ contract's bare bodies).
 
 ### 5.7 Configuration and bootstrap
 
+- `PrismaService` runs one `SELECT 1` at boot: through a driver adapter `$connect()` opens nothing,
+  so the query is what makes a wrong host or password stop the process before it listens.
 - `ConfigModule.forRoot({ isGlobal: true, validate })` with a class-validator env class:
   `DATABASE_HOST` (a host name, or a socket directory such as `/cloudsql/<instance>`),
   `DATABASE_PORT` (default 5432), `DATABASE_USER`, `DATABASE_PASSWORD` (the only secret),
@@ -609,8 +612,9 @@ docker compose up --build        # db → release → api → web, then open htt
 | `api` | API image on 3000, starts once `release` completed successfully |
 | `web` | built SPA served by `vite preview` on 8080, `API_PROXY_TARGET=http://api:3000` |
 
-Development: `docker compose up -d db release`, then `npm run start:dev` in `api/` and
-`npm run dev` in `web/`. The compose file carries a JWT secret named as dev-only.
+Development: `docker compose up --build release` (Postgres up and migrated, and it keeps running),
+then `npm run start:dev` in `api/` and `npm run dev` in `web/`. The compose file carries a JWT
+secret named as dev-only.
 
 ### 9.2 Cloud
 
@@ -668,7 +672,7 @@ Demo day: `min_instances = 1`, back to 0 after. Teardown: `terraform destroy`.
    accounts, with one note: a browser profile holds one signed-in user, so use a private window for
    the second account.
 2. **Quick start**: Docker, `docker compose up --build`, the URL to open (Chrome or Firefox locally).
-3. **Development**: `nvm use`, `cp api/.env.example api/.env`, `docker compose up -d db release`,
+3. **Development**: `nvm use`, `cp api/.env.example api/.env`, `docker compose up --build release`,
    `npm ci && npm run start:dev` in `api/`, `npm ci && npm run dev` in `web/`.
 4. **API**: the endpoint table, a `curl` per endpoint (login, list with filters, admin update,
    refresh with a cookie jar), the error body, the permission matrix.
@@ -864,4 +868,5 @@ Named on purpose; the README carries this list as is.
 | Concurrent admin edits | the last write wins | a version column, `If-Match`, 412 |
 | Other services verifying tokens | one service | asymmetric keys and a JWKS endpoint |
 | An audit log of status changes | not in the brief | `changed_by` and `changed_at`, or an events table |
+| Drivers as an entity | the brief gives a name only, with no identifier to tell two drivers of the same name apart, and no story touches drivers | a `drivers` table (identity, self-employed status, documents) referenced by `driver_id`, the API still answering `driver_name` through a join; if drivers get an app, they become users with a `driver` role and its permissions |
 | SSO for ops staff | two demo accounts | OIDC with OTOQI's identity provider |
