@@ -11,4 +11,8 @@ describe('ERROR_MESSAGES.forbidden', () => {
       'Forbidden — admin or viewer role required',
     );
   });
+
+  it('names no role when none would be allowed', () => {
+    expect(ERROR_MESSAGES.forbidden([])).toBe('Forbidden');
+  });
 });

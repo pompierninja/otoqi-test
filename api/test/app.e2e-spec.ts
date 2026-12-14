@@ -2,11 +2,11 @@ import { BadRequestException, Controller, Get, HttpStatus, Logger } from '@nestj
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { API_PREFIX, API_VERSION, CACHE_CONTROL_HEADER, NO_STORE } from '../src/app.setup.js';
+import { CACHE_CONTROL_HEADER, NO_STORE } from '../src/app.setup.js';
+import { Public } from '../src/common/decorators/public.decorator.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
-import { createTestApp } from './app.factory.js';
+import { API_ROOT, createTestApp } from './app.factory.js';
 
-const API_ROOT = `/${API_PREFIX}/v${API_VERSION}`;
 const UNKNOWN_PATH = 'no-such-route';
 const VALIDATION_FAILURE_PATH = 'validation-failure';
 const UNEXPECTED_FAILURE_PATH = 'unexpected-failure';
@@ -15,6 +15,7 @@ const INTERNAL_DETAIL = 'database unreachable at 10.0.0.12';
 const ANY_STRING: unknown = expect.any(String);
 const ERROR_BODY = { error: ANY_STRING };
 
+@Public()
 @Controller()
 class FailingController {
   @Get(VALIDATION_FAILURE_PATH)
