@@ -23,6 +23,7 @@ import { permissionsOf } from '../src/modules/authorization/role-permissions.js'
 import { createTestApp } from './app.factory.js';
 import {
   demoCredentials,
+  nextClientAddress,
   postLogin,
   refreshCookieSetBy,
   refreshTokenOf,
@@ -32,8 +33,8 @@ import {
 const ANY_STRING: unknown = expect.any(String);
 const ANY_NUMBER: unknown = expect.any(Number);
 const ADMIN = demoCredentials(Role.admin);
-const THROTTLED_ADDRESS = '203.0.113.7';
-const THROTTLED_CREDENTIALS = { email: 'throttled@otoqi.test', password: 'not-a-password' };
+const VIEWER = demoCredentials(Role.viewer);
+const THROTTLED = { email: 'throttled@otoqi.test', password: 'not-a-password' };
 // RFC 9110 §10.2.3: the seconds to wait before trying again.
 const RETRY_AFTER_HEADER = 'Retry-After';
 
@@ -157,18 +158,49 @@ describe('login', () => {
     expect(response.body).toEqual({ error: ANY_STRING });
   });
 
-  it('throttles the 11th login from one address within a minute', async () => {
-    const attempt = () => postLogin(app, THROTTLED_ADDRESS).send(THROTTLED_CREDENTIALS);
-    for (let count = 0; count < LOGIN_THROTTLE.limit; count += 1) {
-      expect((await attempt()).status).toBe(HttpStatus.UNAUTHORIZED);
-    }
+  describe('throttle', () => {
+    const spendBudget = async (address: string, spellings: string[]) => {
+      for (let count = 0; count < LOGIN_THROTTLE.limit; count += 1) {
+        const email = spellings[count % spellings.length];
+        const response = await postLogin(app, address).send({ ...THROTTLED, email });
+        expect(response.status).toBe(HttpStatus.UNAUTHORIZED);
+      }
+    };
 
-    const response = await attempt();
+    it('throttles the 11th attempt on one account from one address within a minute', async () => {
+      const address = nextClientAddress();
+      await spendBudget(address, [THROTTLED.email]);
 
-    expect(response.status).toBe(HttpStatus.TOO_MANY_REQUESTS);
-    expect(response.body).toEqual({ error: ERROR_MESSAGES.tooManyRequests });
-    const retryAfter = Number(response.get(RETRY_AFTER_HEADER));
-    expect(retryAfter).toBeGreaterThan(0);
-    expect(retryAfter).toBeLessThanOrEqual(LOGIN_THROTTLE.ttl / SECOND_MS);
+      const response = await postLogin(app, address).send(THROTTLED);
+
+      expect(response.status).toBe(HttpStatus.TOO_MANY_REQUESTS);
+      expect(response.body).toEqual({ error: ERROR_MESSAGES.tooManyRequests });
+      const retryAfter = Number(response.get(RETRY_AFTER_HEADER));
+      expect(retryAfter).toBeGreaterThan(0);
+      expect(retryAfter).toBeLessThanOrEqual(LOGIN_THROTTLE.ttl / SECOND_MS);
+    });
+
+    it('counts every spelling of an email against its one account', async () => {
+      const address = nextClientAddress();
+      await spendBudget(address, [THROTTLED.email.toUpperCase(), `  ${THROTTLED.email} `]);
+
+      const response = await postLogin(app, address).send(THROTTLED);
+
+      expect(response.status).toBe(HttpStatus.TOO_MANY_REQUESTS);
+    });
+
+    it('keeps the other accounts of that address open', async () => {
+      const address = nextClientAddress();
+      await spendBudget(address, [THROTTLED.email]);
+
+      const wrongPassword = await postLogin(app, address).send({
+        ...VIEWER,
+        password: `${VIEWER.password}!`,
+      });
+      const rightPassword = await postLogin(app, address).send(VIEWER);
+
+      expect(wrongPassword.status).toBe(HttpStatus.UNAUTHORIZED);
+      expect(rightPassword.status).toBe(HttpStatus.OK);
+    });
   });
 });
