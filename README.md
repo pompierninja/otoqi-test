@@ -252,6 +252,9 @@ the Prisma client, then runs the same four commands on every pull request and on
 
 Base URL: `/api/v1`. The transport `curl` examples arrive with the endpoints (block 6).
 
+API reference: Swagger UI at <http://localhost:3000/api/docs> on the local API, built from the code,
+and its OpenAPI document at `/api/docs-json`. The public URL comes with block 12.
+
 | Method | Path | Access | Success | Errors |
 |---|---|---|---|---|
 | `POST` | `/auth/login` | public | `200` token, role, expiry, permissions + cookie | `400` `401` `429` |
@@ -303,7 +306,7 @@ docs/superpowers/        the design and the implementation plan
 
 ## Roadmap
 
-Built in thirteen blocks, one pull request each, every one reviewed before it is merged.
+Built in fourteen blocks, one pull request each, every one reviewed before it is merged.
 
 | | Block | |
 |:---:|:---:|---|
@@ -313,6 +316,7 @@ Built in thirteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 3 | Seed: the demo accounts and the 230 transports |
 | ✅ | 4 | Authorization: permission matrix, deny by default |
 | ✅ | 5 | Authentication: login, sessions, refresh, logout |
+| ✅ | 5b | API reference: OpenAPI document and Swagger UI |
 | ⏳ | 6 | Transports API: list, filters, status update |
 | ⏳ | 7 – 9 | Web app: design tokens, session, transport list |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
