@@ -59,6 +59,7 @@ before its block; this plan only adds the decisions the design leaves open.
 | `AUTH_ROUTE`, `TRANSPORTS_ROUTE` | their controllers | `'auth'`, `'transports'` |
 | `Permission` | `api/src/modules/authorization/permission.enum.ts` | `TransportsRead = 'transports:read'`, `TransportsUpdateStatus = 'transports:update-status'` |
 | `IS_PUBLIC_KEY`, `PERMISSION_KEY` | next to their decorators | `'isPublic'`, `'permission'` |
+| `DOCS_PATH` | `api/src/openapi.ts` | `'api/docs'` (Swagger UI; the document at `api/docs-json`) |
 | `API_BASE` | `web/src/shared/api/http.ts` | `'/api/v1'` |
 | `APP_LOCALE` | `web/src/features/transports/model/format.ts` | `'en-GB'` |
 | `REFETCH_INTERVAL_MS` | `web/src/features/transports/hooks/useTransports.ts` | `30_000` |
@@ -417,6 +418,36 @@ modify `api/src/app.module.ts` (`AuthGuard` registered before `PermissionsGuard`
 - [ ] **Step 5:** README "API" gains the auth endpoints with `curl` examples (cookie jar for
   refresh); commit `docs: document the auth endpoints`.
 
+## Block 5b: API reference (`feat/05b-openapi`)
+
+### Task 5b.1: The OpenAPI document and Swagger UI
+
+**Files:** Create `api/src/openapi.ts`, `api/src/common/errors/error.response.ts`,
+`api/test/openapi.e2e-spec.ts`; modify `api/src/app.setup.ts`, the auth controller and DTOs,
+`README.md`.
+
+**Interfaces:** `setupOpenApi(app: NestExpressApplication): void`, called by `configureApp` after
+the prefix and versioning; `DOCS_PATH`; `class ErrorResponse { error: string }`.
+
+- [ ] **Step 1: Failing e2e tests** in `openapi.e2e-spec.ts`: `serves the OpenAPI document`
+  (`GET /api/docs-json` → 200, title `Mini OTOQI API`, version from `API_VERSION`); `documents every
+  auth route` (`/api/v1/auth/login`, `/refresh`, `/logout`, each with its success and error
+  responses); `declares the bearer and the refresh cookie security schemes`; `serves Swagger UI`
+  (`GET /api/docs` → 200 HTML, and its init script is served, not blocked by helmet's CSP).
+- [ ] **Step 2:** FAIL.
+- [ ] **Step 3:** Install `@nestjs/swagger` (latest stable supporting NestJS 12). `DocumentBuilder`:
+  title, a one-line description, version, `addBearerAuth()`, `addCookieAuth(REFRESH_COOKIE.name)`.
+  Annotate the auth controller (`@ApiTags('auth')`, `@ApiOperation`, `@ApiOkResponse({ type:
+  TokenResponse })`, `@ApiNoContentResponse`, `@ApiBadRequestResponse`, `@ApiUnauthorizedResponse`,
+  `@ApiTooManyRequestsResponse`, each error with `type: ErrorResponse`, `@ApiCookieAuth` on refresh
+  and logout) and the DTOs (`@ApiProperty` with an example: the brief's admin email). No Swagger
+  CLI plugin. If helmet's CSP blocks Swagger UI, relax it for the docs path only, and say why in the
+  PR's Decisions.
+- [ ] **Step 4:** PASS. Commit `feat(api): publish an openapi reference of the auth routes`.
+- [ ] **Step 5:** README: an "API reference" line under API with the local URL
+  (`http://localhost:3000/api/docs`; the public one comes with block 12), and block 5b's Roadmap
+  row; commit `docs: link the api reference`.
+
 ## Block 6: Transports API (`feat/06-transports`)
 
 ### Task 6.1: List
@@ -452,8 +483,11 @@ Promise<Transport | null>` (`P2025` → `null`).
   status or an extra field with 400`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. Commit
   `feat(transports): let admins update a transport status`.
-- [ ] **Step 5:** README "API" gains both transport endpoints, the error body and the permission
-  matrix; commit `docs: document the transport endpoints`.
+- [ ] **Step 5:** Both routes documented like the auth routes (`@ApiTags('transports')`,
+  `@ApiBearerAuth`, `@ApiQuery` for the optional filters, a `TransportResponse` with `@ApiProperty`
+  and its enums), and `openapi.e2e-spec.ts` extended to both paths.
+- [ ] **Step 6:** README "API" gains both transport endpoints with `curl` examples; commit
+  `docs: document the transport endpoints`.
 
 ## Block 7: Web skeleton (`feat/07-web-skeleton`)
 
