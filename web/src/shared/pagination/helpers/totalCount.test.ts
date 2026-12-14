@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOTAL_COUNT_HEADER } from '../transports.constants';
+import { TOTAL_COUNT_HEADER } from '../pagination.constants';
 import { totalCount } from './totalCount';
 
 const TOTAL = 230;

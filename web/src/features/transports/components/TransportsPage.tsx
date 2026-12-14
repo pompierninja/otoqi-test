@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Pagination } from '../../../shared/pagination/components/Pagination';
+import { useCursorStack } from '../../../shared/pagination/hooks/useCursorStack';
+import { PAGE_SIZE } from '../../../shared/pagination/pagination.constants';
 import { Alert } from '../../../shared/ui/Alert';
 import { Button } from '../../../shared/ui/Button';
 import { Spinner } from '../../../shared/ui/Spinner';
@@ -7,12 +10,11 @@ import { UI_COPY } from '../../../shared/ui/ui.copy';
 import { VisuallyHidden } from '../../../shared/ui/VisuallyHidden';
 import { isFiltered } from '../helpers/isFiltered';
 import { useTransports } from '../hooks/useTransports';
-import { DEFAULT_SORT, PAGE_SIZE, REFETCH_INTERVAL_SECONDS } from '../transports.constants';
+import { DEFAULT_SORT, REFETCH_INTERVAL_SECONDS } from '../transports.constants';
 import { TRANSPORTS_COPY } from '../transports.copy';
 import type { Sort } from '../types/sort';
 import type { TransportFilters } from '../types/transportFilters';
 import { FilterBar } from './FilterBar';
-import { Pagination } from './Pagination';
 import { TransportsEmptyState } from './TransportsEmptyState';
 import styles from './TransportsPage.module.css';
 import { TransportTable } from './TransportTable';
@@ -20,8 +22,7 @@ import { TransportTable } from './TransportTable';
 export function TransportsPage() {
   const [filters, setFilters] = useState<TransportFilters>({});
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
-  // A keyset cursor only leads forward: the cursors of the pages visited lead back.
-  const [cursors, setCursors] = useState<readonly string[]>([]);
+  const { cursor, pageIndex, goToNext, goToPrevious, goToFirst } = useCursorStack();
   const {
     data: page,
     isPending,
@@ -34,15 +35,14 @@ export function TransportsPage() {
     sort: sort.key,
     order: sort.order,
     limit: PAGE_SIZE,
-    cursor: cursors.at(-1),
+    cursor,
   });
-  const pageIndex = cursors.length;
-  const rowCount = page?.transports.length;
+  const rowCount = page?.items.length;
   const showsTable = isPending || (rowCount !== undefined && rowCount > 0);
 
   function handleFiltersChange(next: TransportFilters): void {
     setFilters(next);
-    setCursors([]);
+    goToFirst();
   }
 
   function handleResetFilters(): void {
@@ -51,15 +51,7 @@ export function TransportsPage() {
 
   function handleSortChange(next: Sort): void {
     setSort(next);
-    setCursors([]);
-  }
-
-  function handlePrevious(): void {
-    setCursors(cursors.slice(0, -1));
-  }
-
-  function handleNext(cursor: string): void {
-    setCursors([...cursors, cursor]);
+    goToFirst();
   }
 
   function handleRetry(): void {
@@ -108,14 +100,14 @@ export function TransportsPage() {
         <TransportsEmptyState
           pageIndex={pageIndex}
           filtered={isFiltered(filters)}
-          onPrevious={handlePrevious}
+          onPrevious={goToPrevious}
           onResetFilters={handleResetFilters}
         />
       )}
       {showsTable && (
         <>
           <TransportTable
-            transports={page?.transports}
+            transports={page?.items}
             stale={isPlaceholderData}
             sort={sort}
             onSortChange={handleSortChange}
@@ -125,12 +117,12 @@ export function TransportsPage() {
             {page && (
               <Pagination
                 pageIndex={pageIndex}
-                rowCount={page.transports.length}
+                rowCount={page.items.length}
                 total={page.total}
                 // The page on screen may be the one before: its cursor would lead to it again.
                 nextCursor={isPlaceholderData ? null : page.nextCursor}
-                onPrevious={handlePrevious}
-                onNext={handleNext}
+                onPrevious={goToPrevious}
+                onNext={goToNext}
               />
             )}
           </div>

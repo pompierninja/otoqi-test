@@ -1,22 +1,16 @@
+import { readPage } from '../../../shared/pagination/helpers/readPage';
+import type { Page } from '../../../shared/pagination/types/page';
 import { authorizedFetch, authorizedResponse } from '../../auth/session/authorizedFetch';
-import { nextCursor } from '../helpers/nextCursor';
-import { totalCount } from '../helpers/totalCount';
-import { LINK_HEADER, TRANSPORTS_PATH } from '../transports.constants';
+import { TRANSPORTS_PATH } from '../transports.constants';
 import type { Transport } from '../types/transport';
-import type { TransportPage } from '../types/transportPage';
 import type { TransportQuery } from '../types/transportQuery';
 import type { TransportStatus } from '../types/transportStatus';
 
 export const transportsApi = {
-  async list(query: TransportQuery): Promise<TransportPage> {
-    const { body, headers } = await authorizedResponse<Transport[]>(
-      `${TRANSPORTS_PATH}?${searchParams(query)}`,
+  async list(query: TransportQuery): Promise<Page<Transport>> {
+    return readPage(
+      await authorizedResponse<Transport[]>(`${TRANSPORTS_PATH}?${searchParams(query)}`),
     );
-    return {
-      transports: body,
-      total: totalCount(headers),
-      nextCursor: nextCursor(headers.get(LINK_HEADER)),
-    };
   },
 
   updateStatus(id: string, status: TransportStatus): Promise<Transport> {

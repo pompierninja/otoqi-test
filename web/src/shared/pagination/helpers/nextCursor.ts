@@ -1,4 +1,4 @@
-import { CURSOR_PARAM } from '../transports.constants';
+import { CURSOR_PARAM } from '../pagination.constants';
 
 // The one form the API writes: a single link, to the next page.
 const NEXT_LINK = /^<([^>]+)>; rel="next"$/;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_SIZE } from '../transports.constants';
-import { PAGINATION_COPY } from '../transports.copy';
+import { PAGE_SIZE } from '../pagination.constants';
+import { PAGINATION_COPY } from '../pagination.copy';
 import { rangeLabel } from './rangeLabel';
 
 // Two full pages and a short third one.
