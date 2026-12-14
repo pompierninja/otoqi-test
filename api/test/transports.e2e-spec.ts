@@ -4,11 +4,6 @@ import request, { type Response, type Test } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { API_ROOT } from '../src/app.constants.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
-import { PrismaService } from '../src/database/prisma.service.js';
-import { Prisma } from '../src/generated/prisma/client.js';
-import { Country, Role, TransportStatus } from '../src/generated/prisma/enums.js';
-import { Permission } from '../src/modules/authorization/permission.enum.js';
-import { rolesGranting } from '../src/modules/authorization/role-permissions.js';
 import {
   CURSOR_ENCODING,
   DEFAULT_PAGE_SIZE,
@@ -16,8 +11,13 @@ import {
   MAX_PAGE_SIZE,
   MIN_PAGE_SIZE,
   TOTAL_COUNT_HEADER,
-  TRANSPORTS_ROUTE,
-} from '../src/modules/transports/transports.constants.js';
+} from '../src/common/pagination/pagination.constants.js';
+import { PrismaService } from '../src/database/prisma.service.js';
+import { Prisma } from '../src/generated/prisma/client.js';
+import { Country, Role, TransportStatus } from '../src/generated/prisma/enums.js';
+import { Permission } from '../src/modules/authorization/permission.enum.js';
+import { rolesGranting } from '../src/modules/authorization/role-permissions.js';
+import { TRANSPORTS_ROUTE } from '../src/modules/transports/transports.constants.js';
 import { DEMO_USERS } from '../src/seed/demo-users.js';
 import { createTestApp } from './app.factory.js';
 import { BRIEF_DISTRIBUTION, BRIEF_TRANSPORT_COUNT } from './dataset.constants.js';

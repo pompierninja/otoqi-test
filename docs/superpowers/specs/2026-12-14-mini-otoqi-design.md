@@ -444,6 +444,13 @@ response carries `Cache-Control: no-store`.
   answers `400 Invalid cursor`.
 - The count and the page are read in one repeatable-read transaction: one snapshot, so the total
   and the page agree even when a status changes between the two reads.
+- The paging itself is no list's: it lives in `common/pagination`. The cursor's format
+  (`formatCursor`, `parseCursor`), the keyset condition (`rowsAfter`), the next link (`nextLink`)
+  and both headers (`setPageHeaders`), the page sizes, and `PageQuery` (`order`, `limit`, `cursor`,
+  validated and documented once). A list declares only what is its own: its filters and sort
+  fields (`ListTransportsQuery extends PageQuery`), its enums' declared orders, which value a cursor
+  may carry for each sort (`isSortValue`), its `select` and its query. A second paged list is those
+  declarations and nothing more.
 - `PATCH` is one `updateManyAndReturn` on the primary key with an explicit `select` (one
   `UPDATE … RETURNING`): the row it returns, or `null` when there is none, the controller's 404, with
   no error to catch. The current status again is a 200. Any
@@ -466,6 +473,9 @@ response carries `Cache-Control: no-store`.
 | `permissionsOf(role): readonly Permission[]` | the login and refresh body, `PermissionsGuard` |
 | `rolesGranting(permission): Role[]` | `PermissionsGuard`'s 403 message, read from the same matrix |
 | `normalizeEmail(email): string` | the login DTO and `LoginThrottlerGuard`: a budget counts the account the login reads |
+| `PageQuery` | `ListTransportsQuery` extends it: `order`, `limit` and `cursor`, validated and documented once |
+| `parseCursor(cursor, isSortValue)`, `setPageHeaders(response, request, page, sort)` | the list's controller: the cursor in and the two headers out, one line each |
+| `rowsAfter(position, sort, order, enumOrder?)` | the list's query: the keyset condition, plugged into the `where` Prisma types |
 | `databaseUrl(env): string` | `PrismaService` and `prisma.config.ts` (the CLI): the URL built once, credentials encoded, a socket host as `?host=` |
 | `request.user` typed by module augmentation | written by `AuthGuard`, read by `PermissionsGuard`, no casts |
 | `configureApp(app)` | `main.ts` and the e2e setup: the tests run the real app |
