@@ -1,4 +1,3 @@
-import { InvalidTotalCountError } from '../api/invalidTotalCountError';
 import { TOTAL_COUNT_HEADER } from '../transports.constants';
 
 const NON_NEGATIVE_INTEGER = /^\d+$/;
@@ -7,7 +6,7 @@ const NON_NEGATIVE_INTEGER = /^\d+$/;
 export function totalCount(headers: Headers): number {
   const header = headers.get(TOTAL_COUNT_HEADER);
   if (header === null || !NON_NEGATIVE_INTEGER.test(header)) {
-    throw new InvalidTotalCountError(header);
+    throw new Error(`Invalid ${TOTAL_COUNT_HEADER} header: ${String(header)}`);
   }
   return Number(header);
 }

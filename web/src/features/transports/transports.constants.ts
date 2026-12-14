@@ -16,7 +16,6 @@ export const TRANSPORTS_PATH = '/transports';
 export const PAGE_SIZE = 50;
 export const CURSOR_PARAM = 'cursor' satisfies keyof TransportQuery;
 export const TOTAL_COUNT_HEADER = 'X-Total-Count';
-export const INVALID_TOTAL_COUNT_MESSAGE = `No valid ${TOTAL_COUNT_HEADER} header`;
 export const LINK_HEADER = 'Link';
 
 // The API's own default, so the first page is the one it would serve unasked.
