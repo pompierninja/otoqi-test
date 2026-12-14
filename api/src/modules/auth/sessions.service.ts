@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { REFRESH_SECRET_BYTES, REFRESH_SECRET_ENCODING, SESSION_TTL_MS } from './auth.constants.js';
@@ -13,8 +13,14 @@ export interface SessionSecret {
   expiresAt: Date;
 }
 
+export interface RotatedSecret extends SessionSecret {
+  userId: string;
+}
+
 @Injectable()
 export class SessionsService {
+  private readonly logger = new Logger(SessionsService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: string): Promise<SessionSecret> {
@@ -33,6 +39,49 @@ export class SessionsService {
       select: { id: true },
     });
     return session !== null;
+  }
+
+  async rotate(sessionId: string, secret: string): Promise<RotatedSecret | null> {
+    const nextSecret = generateSecret();
+    // Compare-and-set: only the current secret of a live session moves it to the next one.
+    const [rotated] = await this.prisma.session.updateManyAndReturn({
+      where: { id: sessionId, refresh_hash: hashSecret(secret), ...liveAt(new Date()) },
+      data: { refresh_hash: hashSecret(nextSecret) },
+      select: { user_id: true, expires_at: true },
+    });
+    if (!rotated) {
+      // Not the current secret: if the session still lives, a rotated copy has come back.
+      await this.revokeIfLive(sessionId);
+      return null;
+    }
+    return {
+      sessionId,
+      secret: nextSecret,
+      expiresAt: rotated.expires_at,
+      userId: rotated.user_id,
+    };
+  }
+
+  async revoke(sessionId: string, secret: string): Promise<void> {
+    const now = new Date();
+    await this.prisma.session.updateMany({
+      where: { id: sessionId, refresh_hash: hashSecret(secret), ...liveAt(now) },
+      data: { revoked_at: now },
+    });
+  }
+
+  private async revokeIfLive(sessionId: string): Promise<void> {
+    const now = new Date();
+    const [revoked] = await this.prisma.session.updateManyAndReturn({
+      where: { id: sessionId, ...liveAt(now) },
+      data: { revoked_at: now },
+      select: { user_id: true },
+    });
+    if (revoked) {
+      this.logger.warn(
+        `Refresh secret reused: session ${sessionId} of user ${revoked.user_id} revoked`,
+      );
+    }
   }
 }
 

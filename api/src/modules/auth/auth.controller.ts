@@ -4,12 +4,13 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   Res,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ERROR_MESSAGES } from '../../common/errors/error-messages.js';
 import { AUTH_ROUTE, AuthPath, REFRESH_COOKIE, SECOND_MS } from './auth.constants.js';
@@ -36,6 +37,43 @@ export class AuthController {
     setRefreshCookie(response, session);
     return session.response;
   }
+
+  @Public()
+  @Post(AuthPath.Refresh)
+  @HttpCode(HttpStatus.OK)
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<TokenResponse> {
+    const session = await this.auth.refresh(readRefreshCookie(request));
+    if (!session) {
+      throw new UnauthorizedException(ERROR_MESSAGES.unauthorized);
+    }
+    setRefreshCookie(response, session);
+    return session.response;
+  }
+
+  @Public()
+  @Post(AuthPath.Logout)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    const cookieValue = readRefreshCookie(request);
+    // No cookie in, no Set-Cookie out: a cross-site POST cannot log anyone out.
+    if (cookieValue === undefined) {
+      return;
+    }
+    await this.auth.logout(cookieValue);
+    response.clearCookie(REFRESH_COOKIE.name, REFRESH_COOKIE.options);
+  }
+}
+
+// cookie-parser turns a `j:` value into JSON: only a string can be a refresh token.
+function readRefreshCookie(request: Request): string | undefined {
+  const value: unknown = request.cookies[REFRESH_COOKIE.name];
+  return typeof value === 'string' ? value : undefined;
 }
 
 function setRefreshCookie(response: Response, { cookieValue, expiresAt }: IssuedSession): void {

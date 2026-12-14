@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hash, verify } from 'argon2';
+import { isUUID } from 'class-validator';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { User } from '../../generated/prisma/client.js';
 import type { Role } from '../../generated/prisma/enums.js';
@@ -51,6 +52,27 @@ export class AuthService implements OnModuleInit {
     return this.issue(account, session);
   }
 
+  async refresh(cookieValue: string | undefined): Promise<IssuedSession | null> {
+    const presented = parseRefreshCookie(cookieValue);
+    if (!presented) {
+      return null;
+    }
+    const rotated = await this.sessions.rotate(presented.sessionId, presented.secret);
+    if (!rotated) {
+      return null;
+    }
+    const account = await this.readAccount(rotated.userId);
+    return this.issue(account, rotated);
+  }
+
+  async logout(cookieValue: string): Promise<void> {
+    const presented = parseRefreshCookie(cookieValue);
+    if (!presented) {
+      return;
+    }
+    await this.sessions.revoke(presented.sessionId, presented.secret);
+  }
+
   private async verifyCredentials(email: string, password: string): Promise<Account | null> {
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -62,6 +84,14 @@ export class AuthService implements OnModuleInit {
       return null;
     }
     return { id: user.id, role: user.role };
+  }
+
+  // The role comes from the database at every refresh, so a demotion reaches the next token.
+  private readAccount(userId: string): Promise<Account> {
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
   }
 
   private issue(account: Account, session: SessionSecret): IssuedSession {
@@ -81,4 +111,15 @@ export class AuthService implements OnModuleInit {
     const claims: AccessTokenClaims = { user_id: account.id, role: account.role, sid: sessionId };
     return this.jwt.sign(claims);
   }
+}
+
+// Exactly `<uuid>.<secret>`; the id is checked before any query, as Postgres errors on a bad UUID.
+function parseRefreshCookie(
+  value: string | undefined,
+): Pick<SessionSecret, 'sessionId' | 'secret'> | null {
+  const [sessionId, secret, ...rest] = value?.split(REFRESH_TOKEN_SEPARATOR) ?? [];
+  if (rest.length > 0 || !isUUID(sessionId) || !secret) {
+    return null;
+  }
+  return { sessionId, secret };
 }
