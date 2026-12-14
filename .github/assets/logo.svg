@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="Mini OTOQI">
+  <rect width="112" height="112" rx="28" fill="#e62319"/>
+  <path d="M32 78 C 32 50, 80 62, 80 34" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-dasharray="0.5 12"/>
+  <circle cx="32" cy="78" r="9" fill="#ffffff"/>
+  <circle cx="80" cy="34" r="9" fill="none" stroke="#ffffff" stroke-width="6"/>
+</svg>

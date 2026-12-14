@@ -1,21 +1,206 @@
+<div align="center">
+
+<img src=".github/assets/logo.svg" width="96" height="96" alt="Mini OTOQI logo">
+
 # Mini OTOQI
 
-A mini version of OTOQI's ops tool: the transport list served by an authenticated API, with a web
-app connected to it. Ops viewers monitor transports across France, Germany, Italy and Spain and
-filter them by status and country; ops admins also update a transport's status from the list.
+_The transport list OTOQI's ops teams watch every day, behind a secure login:
+filter it by status and country, and, as an admin, update a transport right from the list._
 
-## What it is
+[![CI](https://github.com/pompierninja/otoqi-test/actions/workflows/ci.yml/badge.svg)](https://github.com/pompierninja/otoqi-test/actions/workflows/ci.yml)
+![Node 24](https://img.shields.io/badge/Node-24-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![NestJS 12](https://img.shields.io/badge/NestJS-12-E0234E?style=flat-square&logo=nestjs&logoColor=white)
+![Prisma 7](https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square&logo=prisma&logoColor=white)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Vitest](https://img.shields.io/badge/tested_with-Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 
-Coming with block 12: the live URLs and the test accounts.
+[Design](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md) ·
+[Implementation plan](docs/superpowers/plans/2026-12-14-mini-otoqi.md) ·
+[How it is built with Claude](AI_WORKFLOW.md)
 
-## Quick start
+</div>
 
-Coming with block 10.
+---
 
-## Development
+## At a glance
 
-Node 24 (`.nvmrc`), npm and Docker. The API reads `api/.env` and refuses to start when a
-variable is missing, its secret is weak or the database does not answer:
+|  |  |
+|---|---|
+| **Two roles, one matrix** | Viewers read; admins also update statuses. Routes check permissions, never role names, so a new role is one line. |
+| **Sessions you can revoke** | A one-hour JWT bound to a session row, and a rotating refresh token in an httpOnly cookie: a logout, or a replayed refresh token, ends both at once. |
+| **The brief's contract, versioned** | Every endpoint lives under `/api/v1`, with the brief's payloads, status codes and error bodies. |
+| **Built to be read** | Small blocks, one pull request each, tests at every level, every choice recorded with the alternative it beat. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  user(["👤 Ops user"]) --> web
+
+  subgraph netlify ["Netlify"]
+    web["React SPA<br/>Vite · TanStack Query"]
+  end
+
+  subgraph gcp ["Google Cloud"]
+    api["NestJS API<br/>Cloud Run · scales to zero"]
+    job["Release job<br/>migrate · seed"]
+    db[("PostgreSQL 17<br/>Cloud SQL")]
+    secrets[["Secret Manager"]]
+  end
+
+  ci["GitHub Actions"]
+
+  web -- "/api/* · same origin" --> api
+  api -- "Prisma · pool of 3" --> db
+  job --> db
+  secrets -. "JWT secret · DB password" .-> api
+  ci -- "1 · image, migrations" --> job
+  ci -- "2 · new revision" --> api
+
+  classDef brand fill:#e62319,stroke:#a31912,color:#ffffff,stroke-width:2px
+  classDef dark fill:#191919,stroke:#191919,color:#ffffff
+  classDef soft fill:#fafafa,stroke:#e5e5e5,color:#191919
+  class api brand
+  class db dark
+  class web,job,secrets,ci soft
+```
+
+The browser only ever talks to its own origin: Netlify serves the app and forwards `/api/*` to the
+API, so the refresh cookie stays first-party and the API needs no CORS. Migrations and the seed run
+in a release job before a new revision takes traffic, never at boot.
+
+## A request, end to end
+
+```mermaid
+flowchart LR
+  req(["Request"]) --> mw["helmet<br/>no-store<br/>JSON only"]
+  mw --> auth("AuthGuard")
+  auth --> perm("PermissionsGuard")
+  perm --> pipe("ValidationPipe")
+  pipe --> handler["Controller<br/>Service<br/>Prisma"]
+  handler --> ok(["200"])
+
+  auth -. "no JWT, or<br/>session ended" .-> e401["401"]
+  perm -. "permission<br/>not granted" .-> e403["403"]
+  pipe -. "not a<br/>whitelisted DTO" .-> e400["400"]
+
+  classDef brand fill:#e62319,stroke:#a31912,color:#ffffff
+  classDef soft fill:#fafafa,stroke:#e5e5e5,color:#191919
+  classDef err fill:#facdcd,stroke:#a31912,color:#a31912
+  class auth,perm,pipe brand
+  class mw,handler soft
+  class e401,e403,e400 err
+```
+
+Every route is protected unless it says `@Public()`, and every protected route must name its
+permission: a forgotten decorator answers 403, not 200. Guards run before validation, so a viewer
+never learns what a valid body looks like. Every error, whatever its source, answers one shape:
+
+```json
+{ "error": "Forbidden — admin role required" }
+```
+
+## Permissions
+
+| Permission | viewer | admin |
+|---|:---:|:---:|
+| `transports:read` | ✓ | ✓ |
+| `transports:update-status` |  | ✓ |
+
+Roles are data on the user; what a role may do is this matrix, in code. A route asks
+`@RequirePermission(Permission.TransportsUpdateStatus)`, the web app asks `useCan(...)`, and the
+403 message names the roles the matrix allows.
+
+## Authentication
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant A as API
+  participant D as PostgreSQL
+
+  rect rgba(230, 35, 25, 0.08)
+  Note over B,D: Sign in
+  B->>A: POST /api/v1/auth/login
+  A->>D: find the user · verify argon2id
+  A->>D: create a session (refresh hash, 12 h)
+  A-->>B: token (1 h, kept in memory) + httpOnly refresh cookie
+  end
+
+  rect rgba(25, 25, 25, 0.05)
+  Note over B,D: Call the API
+  B->>A: GET /api/v1/transports · Bearer token
+  A->>D: is the token's session still live?
+  A-->>B: 200 · the transports
+  end
+
+  rect rgba(230, 35, 25, 0.08)
+  Note over B,D: One hour later, refresh
+  B->>A: POST /api/v1/auth/refresh · cookie
+  A->>D: compare-and-set the refresh hash
+  A-->>B: new token + rotated cookie
+  end
+```
+
+A refresh secret that is not the current one, however old, revokes its session: the client or a
+thief holds a copy, and both lose access at their next request. Trade-offs are in the
+[design](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md#54-authentication).
+
+## Data model
+
+```mermaid
+erDiagram
+  users ||--o{ sessions : "signs in"
+
+  users {
+    uuid id PK
+    text email UK
+    text password_hash "argon2id"
+    Role role "admin · viewer"
+  }
+
+  sessions {
+    uuid id PK
+    uuid user_id FK
+    bytea refresh_hash "SHA-256 of the current secret"
+    timestamptz expires_at "12 h after login"
+    timestamptz revoked_at "set on logout or reuse"
+  }
+
+  transports {
+    text id PK "TRP-001"
+    text vehicle_plate
+    text from_location
+    text to_location
+    text driver_name
+    TransportStatus status "Start · inGoing · Finish · atRisk"
+    timestamptz scheduled_at
+    Country country "ISO 3166-1 alpha-2"
+  }
+```
+
+One row per login holds the session; the transports are the brief's 230, seeded idempotently. The
+schema lives in [`api/prisma/schema.prisma`](api/prisma/schema.prisma), and every migration is
+plain SQL reviewed before it is committed.
+
+## Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| API | NestJS 12, ES modules, Express 5 | modules, guards and pipes give auth, permissions and validation clear homes |
+| Data | PostgreSQL 17, Prisma 7 | one readable schema for tables, enums and types; reviewed SQL migrations |
+| Auth | JWT HS256, argon2id, rotating refresh cookie | revocable sessions without new infrastructure |
+| Web | React 19, Vite, TanStack Query, CSS Modules | two screens; server state is the only hard state |
+| Tests | Vitest, supertest, Testcontainers, MSW, Playwright | the real app against a real Postgres, the real UI in a real browser |
+| Infra | Cloud Run, Cloud SQL, Secret Manager, Terraform, Netlify | scale to zero, migrations before traffic, infrastructure reviewable and destroyable |
+| CI/CD | GitHub Actions, Workload Identity Federation | checks on every pull request, deploys with no long-lived key |
+
+## Getting started
+
+You need Node 24 (`.nvmrc`), npm and Docker.
 
 ```bash
 nvm use
@@ -28,21 +213,23 @@ npx prisma generate                   # the typed client, in src/generated (not 
 npm run start:dev                     # http://localhost:3000/api/v1
 ```
 
-The schema is `api/prisma/schema.prisma`. In `api/`:
+The API refuses to start when a variable is missing, its secret is weak or the database does not
+answer. `docker compose down -v` stops Postgres and deletes its data. Build the API image with
+`docker build -t otoqi-api api`.
+
+<details>
+<summary><b>Changing the schema</b></summary>
+
+In `api/`:
 
 ```bash
 npx prisma migrate dev --name <change>   # write the SQL migration of a schema change and apply it
 npx prisma generate                      # after pulling a schema change
 ```
 
-Review the generated `prisma/migrations/*/migration.sql` before committing it. From the repository
-root, `docker compose down -v` stops Postgres and deletes its data.
+Review the generated `prisma/migrations/*/migration.sql` before committing it.
 
-Build the API image from the repository root: `docker build -t otoqi-api api`.
-
-## API
-
-Coming with blocks 5 and 6.
+</details>
 
 ## Tests
 
@@ -59,20 +246,63 @@ The e2e suite starts its own Postgres with Testcontainers, so Docker must be run
 the Prisma client, then runs the same four commands on every pull request and on every push to
 `main`.
 
-## Deploy
+## API
 
-Coming with block 11.
+Base URL: `/api/v1`. `curl` examples arrive with the endpoints (blocks 5 and 6).
 
-## Architecture and decisions
+| Method | Path | Access | Success | Errors |
+|---|---|---|---|---|
+| `POST` | `/auth/login` | public | `200` token, role, expiry, permissions + cookie | `400` `401` `429` |
+| `POST` | `/auth/refresh` | refresh cookie | `200` new token + rotated cookie | `401` |
+| `POST` | `/auth/logout` | refresh cookie | `204` | |
+| `GET` | `/transports?status=&country=` | `transports:read` | `200` the transports, filters combinable | `400` `401` |
+| `PATCH` | `/transports/:id` | `transports:update-status` | `200` the updated transport | `400` `401` `403` `404` |
 
-Coming with block 12.
+## Project structure
 
-## Out of scope
+<details>
+<summary>The tree, and what each part holds</summary>
 
-Coming with block 12.
+```
+api/                     NestJS API
+├── prisma/              schema and reviewed SQL migrations
+└── src/
+    ├── config/          environment validated at boot
+    ├── common/          what no feature owns: errors, filters, decorators
+    ├── database/        Prisma service, connection URL, seed
+    └── modules/         auth (who you are), authorization (what you may do), transports
+web/                     React app (blocks 7 to 9)
+infra/                   Terraform (block 11)
+docs/superpowers/        the design and the implementation plan
+```
+
+</details>
+
+## Roadmap
+
+Built in thirteen blocks, one pull request each, every one reviewed before it is merged.
+
+| | Block | |
+|:---:|:---:|---|
+| ✅ | 0 | Repository |
+| ✅ | 1 | API skeleton: validated config, uniform errors, CI |
+| ✅ | 2 | Database: Prisma schema, migrations, Testcontainers |
+| 🚧 | 3 | Seed: the demo accounts and the 230 transports |
+| ⏳ | 4 | Authorization: permission matrix, deny by default |
+| ⏳ | 5 | Authentication: login, sessions, refresh, logout |
+| ⏳ | 6 | Transports API: list, filters, status update |
+| ⏳ | 7 – 9 | Web app: design tokens, session, transport list |
+| ⏳ | 10 | Full stack with Docker Compose, browser tests |
+| ⏳ | 11 – 12 | Infrastructure and delivery |
+
+## Decisions and scope
+
+Every choice is written down with its reason, the alternative it beat and its cost in the
+[design's decisions](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md#13-decisions-explained).
+What is deliberately left out, and what we would do about it, is in
+[§15 Out of scope](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md#15-out-of-scope).
 
 ## How AI was used
 
 See [AI_WORKFLOW.md](AI_WORKFLOW.md): how the app was designed, reviewed, planned and built with
-Claude Code, one pull request per block. The design and the implementation plan are in
-[`docs/superpowers/`](docs/superpowers/).
+Claude Code, one pull request per block.
