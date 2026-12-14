@@ -1,3 +1,5 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { clearSession } from '../features/auth/session/sessionStore';
 import { server } from './server';
@@ -9,7 +11,9 @@ Object.defineProperty(navigator, 'locks', {
 });
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+// Testing Library unmounts on its own only where the test runner's globals are on.
 afterEach(() => {
+  cleanup();
   server.resetHandlers();
   clearSession();
 });

@@ -1,0 +1,125 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http as mockHttp } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+import { AuthPath } from '../features/auth/auth.constants';
+import { AUTH_ERRORS, LOGIN_COPY, LOGOUT_COPY, ROLE_LABEL } from '../features/auth/auth.copy';
+import { Permission } from '../features/auth/types/permission';
+import { Role } from '../features/auth/types/role';
+import type { Session } from '../features/auth/types/session';
+import { API_BASE, HttpStatus } from '../shared/api/api.constants';
+import { emptyResponse } from '../test/emptyResponse';
+import { renderWithProviders } from '../test/renderWithProviders';
+import { server } from '../test/server';
+import { App } from './App';
+
+const LOGIN_URL = `${API_BASE}${AuthPath.Login}`;
+const REFRESH_URL = `${API_BASE}${AuthPath.Refresh}`;
+const LOGOUT_URL = `${API_BASE}${AuthPath.Logout}`;
+const CREDENTIALS = { email: 'admin@otoqi.com', password: 'Admin2024!' };
+const PREVIOUS_USER_QUERY_KEY = ['previous-user-data'];
+const ADMIN_SESSION: Session = {
+  token: 'access-token',
+  role: Role.Admin,
+  permissions: [Permission.TransportsRead, Permission.TransportsUpdateStatus],
+};
+
+// As main.tsx renders it: StrictMode runs the boot effect twice.
+function renderApp() {
+  return renderWithProviders(<App />, { reactStrictMode: true });
+}
+
+function restoreAdminSession() {
+  const refresh = vi.fn(() => HttpResponse.json(ADMIN_SESSION));
+  server.use(mockHttp.post(REFRESH_URL, refresh));
+  return refresh;
+}
+
+describe('App', () => {
+  it('signs in and shows the shell', async () => {
+    // The login waits for the test's go, so the button can be seen while it is pending.
+    let answerLogin = (): void => undefined;
+    const loginAnswered = new Promise<void>((resolve) => {
+      answerLogin = resolve;
+    });
+    let sentCredentials: unknown;
+    server.use(
+      mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)),
+      mockHttp.post(LOGIN_URL, async ({ request }) => {
+        sentCredentials = await request.json();
+        await loginAnswered;
+        return HttpResponse.json(ADMIN_SESSION);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.type(await screen.findByLabelText(LOGIN_COPY.email), CREDENTIALS.email);
+    await user.type(screen.getByLabelText(LOGIN_COPY.password), CREDENTIALS.password);
+    await user.click(screen.getByRole('button', { name: LOGIN_COPY.submit }));
+
+    expect(screen.getByRole('button', { name: LOGIN_COPY.submitting })).toBeDisabled();
+    answerLogin();
+    expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+    expect(screen.getByText(ROLE_LABEL[Role.Admin])).toBeInTheDocument();
+    expect(sentCredentials).toEqual(CREDENTIALS);
+  });
+
+  it("clears the previous user's cached data at login", async () => {
+    server.use(
+      mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)),
+      mockHttp.post(LOGIN_URL, () => HttpResponse.json(ADMIN_SESSION)),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderApp();
+    queryClient.setQueryData(PREVIOUS_USER_QUERY_KEY, CREDENTIALS.email);
+
+    await user.type(await screen.findByLabelText(LOGIN_COPY.email), CREDENTIALS.email);
+    await user.type(screen.getByLabelText(LOGIN_COPY.password), CREDENTIALS.password);
+    await user.click(screen.getByRole('button', { name: LOGIN_COPY.submit }));
+
+    expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+    expect(queryClient.getQueryData(PREVIOUS_USER_QUERY_KEY)).toBeUndefined();
+  });
+
+  it('restores the session at boot without showing the login page', async () => {
+    const refresh = restoreAdminSession();
+    renderApp();
+
+    expect(screen.queryByRole('button', { name: LOGIN_COPY.submit })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('shows the login page at boot when the refresh is refused', async () => {
+    server.use(mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)));
+    renderApp();
+
+    expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+  });
+
+  it('returns to the login page after logout', async () => {
+    restoreAdminSession();
+    const logout = vi.fn(() => emptyResponse(HttpStatus.NoContent));
+    server.use(mockHttp.post(LOGOUT_URL, logout));
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole('button', { name: LOGOUT_COPY.logOut }));
+
+    expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+    expect(logout).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the shell and shows the error when logout fails', async () => {
+    restoreAdminSession();
+    server.use(mockHttp.post(LOGOUT_URL, () => emptyResponse(HttpStatus.InternalServerError)));
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole('button', { name: LOGOUT_COPY.logOut }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_ERRORS.generic);
+    expect(screen.getByRole('button', { name: LOGOUT_COPY.logOut })).toBeEnabled();
+  });
+});

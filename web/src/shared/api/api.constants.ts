@@ -6,7 +6,10 @@ export const JSON_MEDIA_TYPE = 'application/json';
 // Named numbers, not an enum: they are compared with Response.status, a plain number.
 export const HttpStatus = {
   NoContent: 204,
+  BadRequest: 400,
   Unauthorized: 401,
   Forbidden: 403,
+  TooManyRequests: 429,
+  InternalServerError: 500,
   BadGateway: 502,
 } as const;
