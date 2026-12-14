@@ -25,6 +25,7 @@
   --weight-bold: 700;
   --weight-heavy: 800;
 
+  --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.25rem;
@@ -67,6 +68,7 @@
   --option-height: 2.5rem;
   --trigger-size: 2rem;
   --icon-size: 1.25rem;
+  --avatar-size: 1.75rem;
   --flag-width: 1.125rem;
   --flag-radius: 2px;
   /* A white band would melt into the page without it. */

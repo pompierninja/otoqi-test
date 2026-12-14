@@ -1,0 +1,17 @@
+/* Small, flat and grey: in this table colour means a status, so the avatar wears none. Its letters
+   stay out of a copied row, where they would run into the name. */
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--avatar-size);
+  block-size: var(--avatar-size);
+  border-radius: 50%;
+  background: var(--grey-100);
+  color: var(--grey-700);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  letter-spacing: normal;
+  user-select: none;
+}
