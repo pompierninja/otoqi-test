@@ -24,7 +24,7 @@ export function LoginPage() {
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
-    // The submit button was disabled while pending, so focus would otherwise be lost.
+    // A failed sign-in starts again from the first field.
     logIn({ email, password }, { onError: () => emailRef.current?.focus() });
   }
 

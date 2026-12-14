@@ -25,7 +25,7 @@
 }
 
 /* Saving: it shows the status asked for, dimmed, beside a spinner. */
-.control:has(.select:disabled) {
+.control:has(.select[aria-disabled='true']) {
   opacity: var(--busy-opacity);
 }
 
@@ -42,11 +42,11 @@
   cursor: pointer;
 }
 
-.select:hover:not(:disabled) {
+.select:hover:not([aria-disabled='true']) {
   box-shadow: inset 0 0 0 var(--border-width) currentcolor;
 }
 
-.select:disabled {
+.select[aria-disabled='true'] {
   cursor: progress;
 }
 

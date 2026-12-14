@@ -23,6 +23,9 @@ export function StatusSelect({ transport }: StatusSelectProps) {
   const status = isPending ? variables.status : transport.status;
 
   function handleChange(event: ChangeEvent<HTMLSelectElement>): void {
+    if (isPending) {
+      return;
+    }
     const next = findOption(TRANSPORT_STATUSES, event.target.value);
     if (next) {
       updateStatus({ id: transport.id, status: next });
@@ -37,7 +40,8 @@ export function StatusSelect({ transport }: StatusSelectProps) {
             aria-label={TRANSPORTS_COPY.statusOf(transport.id)}
             className={styles.select}
             value={status}
-            disabled={isPending}
+            // Focusable while it saves, as Button is when disabled: the focus stays on the row.
+            aria-disabled={isPending}
             onChange={handleChange}
           >
             {TRANSPORT_STATUSES.map((option) => (
