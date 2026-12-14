@@ -545,14 +545,21 @@ OTOQI's own identity, read from the CSS variables of otoqi.com and matched to it
   copied; DM Sans, a free geometric sans close to it, is self-hosted through Fontsource. Titles
   follow their hero: a light weight in near-black, the key word bold in red ("Welcome back",
   "Transports"). `tabular-nums` for ids, plates and dates.
-- **Layout**: a white top bar with the red text wordmark (no OTOQI logo file), the role and an
-  outline "Log out" pill on the right; generous white space; the table on white with hairlines and
-  pill badges; Phosphor outline icons; no ornament.
+- **Layout**: a white top bar with the red text wordmark (no OTOQI logo file), the user's avatar
+  and role and an outline "Log out" pill on the right; generous white space; the table on white
+  with hairlines and pill badges; Phosphor outline icons; no ornament.
 - **Status badges** are coloured because the brief asks for them: toned text on a faint tint of the
   same tone, from their palette. `atRisk` red (`#a31912` on their pink `#facdcd`), `inGoing` blue
   (`#7a94f7`), `Finish` green (`#05944f` on `#e6f4ed`), `Start` grey. A tone too light for text is
   darkened with `color-mix()` so every badge clears 4.5:1. The word is always written. For an admin
   the badge is the select itself: its closed face carries the tone of its current value.
+- **Avatars** are initials, never pictures: two letters of the name (`initials`: "PM" for Pierre
+  Martin), in `--grey-700` on `--grey-100` for everyone. Grey, because in this ops tool colour
+  means a status, and an avatar has none. Drawn in the page: no picture service such as Gravatar
+  learns who is listed, drivers have no email to hash, and the CSP serves images from our own
+  origin only. The top bar's wears the role's initial, since the session holds a role, not an
+  email. Small (`--avatar-size`, its letters `--text-xs`), flat, `aria-hidden`: the name is always
+  written beside it.
 
 Screens:
 - **Login**, a portal: on `--grey-50`, one white card centred in the viewport (about 400px, a 1px
@@ -564,10 +571,12 @@ Screens:
   "Something went wrong. Please try again.". All copy in named constants.
 - **Transports**: top bar; title with the total (`X-Total-Count`); filter bar (status, country,
   reset); the table with the brief's columns: Transport ID, Vehicle plate, Departure, Destination
-  (two columns, as in the brief's mock-up), Driver, Status, Scheduled (date, time and zone in the
-  viewer's time zone, formatted with `APP_LOCALE = 'en-GB'` so the zone reads `CEST`), Country.
-  Sticky header, columns sorted by the API, Previous and Next under the table, horizontal scroll
-  inside the card on narrow screens, a 16px page gutter. Loading, error with retry, empty.
+  (two columns, as in the brief's mock-up), Driver (after the driver's avatar), Status, Scheduled
+  (date, time and zone in the viewer's time zone, formatted with `APP_LOCALE = 'en-GB'` so the
+  zone reads `CEST`), Country (after its flag, the filter's own `CountryFlag`). Sticky header,
+  columns sorted by the API, Previous and Next under the table, horizontal scroll inside the card
+  on narrow screens, a 16px page gutter. Loading, error with retry, empty, and a later page its
+  rows have left.
 
 CSS: `tokens.css` (colours, radii, spacing, type scale) and `base.css` global, one CSS Module per
 component, native controls styled to the tokens; `build.assetsInlineLimit: 0`, so no asset becomes a
@@ -578,7 +587,8 @@ component, native controls styled to the tokens; `build.assetsInlineLimit: 0`, s
 Dependencies point `app → features → shared`; transports reaches auth only through
 `authorizedFetch` and `useCan`. Every feature has the same folders: `api/`, `hooks/`,
 `components/`, `helpers/` and `types/`, with `<feature>.constants.ts` and `<feature>.copy.ts`; auth
-adds `session/`, the store and its plumbing.
+adds `session/`, the store and its plumbing. What any paged list of the API needs lives in
+`shared/pagination/`, laid out the same way, so a second list reuses it instead of copying it.
 
 ```
 web/
@@ -604,25 +614,32 @@ web/
     │   │   │   └── useCan.ts
     │   │   ├── helpers/loginErrorMessage.ts
     │   │   ├── types/                      Role, Permission (contract mirrors), Session, Credentials
-    │   │   └── components/                 LoginPage, AccountControls (the role, Log out)
+    │   │   └── components/                 LoginPage, AccountControls (the avatar, the role, Log out)
     │   └── transports/
     │       ├── transports.constants.ts     APP_LOCALE, REFETCH_INTERVAL_MS, STATUS_TONE
     │       ├── transports.copy.ts
     │       ├── api/
-    │       │   ├── transportsApi.ts
+    │       │   ├── transportsApi.ts        list answers a Page<Transport>, through readPage
     │       │   └── transportKeys.ts        query-key factory
     │       ├── hooks/
     │       │   ├── useTransports.ts
     │       │   └── useUpdateTransportStatus.ts
     │       ├── helpers/
-    │       │   ├── nextCursor.ts           the next page's cursor, read from the Link header
     │       │   ├── formatScheduledAt.ts    its Intl instance built once
     │       │   └── countryName.ts          its Intl instance built once
     │       ├── types/                      Transport, TransportStatus, Country (contract mirrors), SortKey, Tone
-    │       └── components/                 TransportsPage, FilterBar, CountryFlag, TransportTable, StatusBadge, StatusSelect, Pagination
+    │       └── components/                 TransportsPage, TransportsEmptyState, FilterBar, CountryFlag, TransportTable, StatusBadge, StatusSelect
     ├── shared/
     │   ├── api/http.ts                     fetch, JSON, ApiError; knows nothing of auth
-    │   ├── ui/                             Button, TextField, ComboBox, Wordmark, Alert, Spinner, EmptyState, SkeletonRows
+    │   ├── pagination/
+    │   │   ├── pagination.constants.ts     PAGE_SIZE, CURSOR_PARAM, the Link and X-Total-Count headers
+    │   │   ├── pagination.copy.ts
+    │   │   ├── helpers/                    readPage (a response as a Page<T>), nextCursor, totalCount, rangeLabel
+    │   │   ├── hooks/useCursorStack.ts     the pages visited, as a stack of cursors
+    │   │   ├── components/Pagination.tsx   the range, Previous and Next
+    │   │   └── types/                      Page<T>, PageQuery, CursorStack, PaginationProps
+    │   ├── helpers/initials.ts             an avatar's two letters
+    │   ├── ui/                             Button, TextField, ComboBox, Wordmark, Alert, Spinner, EmptyState, SkeletonRows, Avatar
     │   └── styles/                         tokens.css, base.css
     └── test/                               Vitest setup, MSW server, renderWithProviders()
 ```
@@ -655,17 +672,20 @@ web/
   `transportKeys.list({ status, country, sort, order, cursor })` → `GET /api/v1/transports?…`.
   A new filter or sort starts again from the first page.
 - Pages: Next sends the cursor of the `Link` header; Previous goes back to the cursor before it,
-  which the page keeps, since the API links forward only. The title shows `X-Total-Count`, so the
-  list call reads the response's headers as well as its body.
+  which `useCursorStack` keeps, since the API links forward only. The title shows `X-Total-Count`,
+  so the list call reads the response's headers as well as its body (`readPage`). The range ends
+  at the rows the page holds (`rangeLabel`), and a page past the first whose rows have all left
+  the filter since it was asked for (an admin changed their status) shows an empty state with
+  Previous, never "51–50 of 50".
 - `placeholderData: keepPreviousData` keeps the table steady between pages; `refetchInterval` of
   30 s refreshes the page on screen for ops monitoring; queries retry only on a network error or a
   5xx.
 - Update: `useCan(Permission.TransportsUpdateStatus)` shows a `StatusSelect`, otherwise the badge.
   The mutation's `onSuccess` returns the `invalidateQueries` promise, so it stays pending until the
   list has refetched: no reload, the server stays the source of truth, and the cell never flashes the
-  old status. While pending, the select is disabled and shows the requested value; on error it falls
-  back to the server value and the row says why. A changed row can leave the filtered view, as
-  intended.
+  old status. While pending, the select says it is unavailable (`aria-disabled`), keeps the focus,
+  ignores a change and shows the requested value; on error it falls back to the server value and
+  the row says why. A changed row can leave the filtered view, as intended.
 - No router (two screens chosen by the session), no state library.
 
 **Conveniences**
@@ -676,9 +696,11 @@ web/
 | `useLogin()`, `useLogout()` | `LoginPage`, the top bar's "Log out" |
 | `useCan(permission): boolean` | the row's status cell: `StatusSelect` or `StatusBadge`, no role named |
 | `transportKeys.all`, `transportKeys.list(query)` | `useTransports` reads `list`, the mutation invalidates `all` |
-| `authorizedFetch<T>(path, init?)` | `transportsApi.list`, `transportsApi.updateStatus` |
-| `http<T>(path, init?)`, `ApiError` | `authApi`, `authorizedFetch` |
+| `authorizedResponse<T>(path, init?)`, its body alone `authorizedFetch<T>` | `transportsApi.list` (body and headers), `transportsApi.updateStatus` |
+| `httpResponse<T>(path, init?)`, its body alone `http<T>`, `ApiError` | `authorizedFetch`, `authApi` |
+| `readPage(response)`, `useCursorStack()`, `Pagination` | `transportsApi.list`; `TransportsPage` |
 | `formatScheduledAt(iso)`, `countryName(code)` | the table cells, the country filter |
+| `Avatar` (`initials`) | the driver cells, the top bar |
 | `STATUS_TONE` | `StatusBadge`, `StatusSelect`; a status without a tone does not compile |
 | `renderWithProviders(ui, options?)` | every page test: a fresh `QueryClient`; with `permissions`, the table and select tests |
 
@@ -733,8 +755,8 @@ filters), and every change answers a moment a user lives through.
     best one on a phone.
 - **Modernisation:**
   - the top bar: the wordmark in heavy, widely tracked capitals (`--tracking-wordmark`), as
-    OTOQI's logotype is set; the role as a quiet label with its icon; a compact "Log out" pill; a
-    hairline below, and a soft shadow once the page scrolls under it;
+    OTOQI's logotype is set; the role as a quiet label after its avatar; a compact "Log out" pill;
+    a hairline below, and a soft shadow once the page scrolls under it;
   - the page header: "**Transports** 230", then "Refreshed every 30 seconds. Times are in your time
     zone." in secondary text; the filters on the same line when they fit, so more rows stay in view;
     Reset enabled only when a filter is set;
@@ -773,6 +795,10 @@ filters), and every change answers a moment a user lives through.
     does not;
   - the whole path works with the keyboard; focus stays visible: a ring on pills and links, the
     border and a halo on fields, a ring on the option under the arrow keys;
+  - focus never drops to the page: a disabled `Button` renders `aria-disabled` and ignores a
+    press (a submit included), so a pill that waits or becomes unavailable on its own press (Sign
+    in, Log out, Retry, Previous, Next, Reset) keeps the focus, and the status select does the
+    same while it saves; both look as a disabled control did;
   - after a failed sign-in, focus moves to the first field, and both fields say `aria-invalid`
     when the credentials were refused;
   - while a page loads, the table says `aria-busy`.
@@ -1143,7 +1169,8 @@ The only list; each one is tested.
   both ways, accented names as a reader expects; the row a cursor ends on can change status, leave
   the filter or be deleted, and the next page still starts right after it; a `Link` never names
   the request's `Host`; a limit outside 1 to 100, an unknown sort or order → 400; a malformed,
-  forged, cut or other sort's cursor → `400 Invalid cursor`.
+  forged, cut or other sort's cursor → `400 Invalid cursor`; in the web app, a later page whose
+  rows have all left the filter shows an empty state with Previous.
 - **Update**: unknown id → 404; an invalid status or an extra field → 400; the row updates in the
   list without a reload.
 - **Data**: a redeploy keeps an admin's status change.
