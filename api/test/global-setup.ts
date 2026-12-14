@@ -6,7 +6,8 @@ import type { TestProject } from 'vitest/node';
 import { seedDatabase } from '../src/database/seed.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
-const POSTGRES_IMAGE = 'postgres:17-alpine';
+// The compose database's image: names sort by en_US.utf8 here as they do in production.
+const POSTGRES_IMAGE = 'postgres:17-trixie';
 
 declare module 'vitest' {
   export interface ProvidedContext {

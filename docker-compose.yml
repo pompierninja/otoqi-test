@@ -1,6 +1,8 @@
 services:
   db:
-    image: postgres:17-alpine
+    # Debian's glibc sorts text by en_US.utf8, as Cloud SQL does; Alpine's musl sorts it byte by byte.
+    # Its release is pinned with the major version: a new glibc can reorder text in existing indexes.
+    image: postgres:17-trixie
     environment:
       POSTGRES_USER: otoqi
       POSTGRES_PASSWORD: otoqi # dev only
