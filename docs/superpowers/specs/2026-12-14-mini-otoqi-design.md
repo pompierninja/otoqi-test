@@ -104,17 +104,19 @@ Prettier, `tsc --noEmit`; all in CI.
 | Layer | Choice |
 |---|---|
 | Runtime | Node 24 LTS (`.nvmrc`), TypeScript strict, npm |
-| API | NestJS 11 (Express 5), `@nestjs/config`, `class-validator`, `@nestjs/jwt`, `@nestjs/throttler`, `helmet`, `cookie-parser`, `argon2` |
+| API | NestJS 12 (ES modules, Express 5), `@nestjs/config`, `class-validator`, `@nestjs/jwt`, `@nestjs/throttler`, `helmet`, `cookie-parser`, `argon2` |
 | Data | PostgreSQL 17, Prisma (schema, migrations, client) |
 | Web | React 19 + Vite SPA, TanStack Query, CSS Modules on OTOQI's colour tokens, Fontsource (DM Sans), Phosphor icons |
-| Tests | API: Jest, supertest, Testcontainers. Web: Vitest, Testing Library, MSW. Flows: Playwright (Chromium) on the compose stack |
+| Tests | Vitest everywhere. API: supertest, Testcontainers. Web: Testing Library, MSW. Flows: Playwright (Chromium) on the compose stack |
 | Local | Docker Compose: Postgres, release job, API, web |
 | Deploy | Cloud Run service + Cloud Run job, Cloud SQL, Secret Manager, Artifact Registry, Terraform; Netlify |
 | CI/CD | GitHub Actions, one workflow, deploy gated on checks, Workload Identity Federation, actions pinned to commit SHAs |
 
-Versions pinned to the latest stable at scaffold time; Prisma 7's specifics (driver adapter,
-`prisma.config.ts`, generated client output and CommonJS format, `openssl` on the slim image) are
-checked in block 2's tasks.
+Versions pinned to the latest stable at scaffold time. That made the API NestJS 12, which ships as
+ES modules only: the API is an ES module, and its tests run on Vitest like the web app's, one test
+runner for the whole repository. TypeScript stays on the newest line `typescript-eslint` supports.
+Prisma 7's specifics (driver adapter, `prisma.config.ts`, the generated client's output as ES
+modules, `openssl` on the slim image) are checked in block 2's tasks.
 
 ## 4. Repository
 
@@ -190,7 +192,8 @@ api/
 │           └── dto/
 │               ├── list-transports.query.ts
 │               └── update-transport-status.dto.ts
-└── test/                                   jest-e2e.json, Testcontainers setup, helpers (loginAs, signTestToken), *.e2e-spec.ts
+├── vitest.config.ts, vitest.config.e2e.ts  unit and e2e runs
+└── test/                                   environment, Testcontainers setup, helpers (loginAs, signTestToken), *.e2e-spec.ts
 ```
 
 Rules:
@@ -395,9 +398,10 @@ contract's bare bodies).
   `cookie-parser`; `Cache-Control: no-store`; `trust proxy` 1 (Cloud Run's front end appends the
   client address); `enableShutdownHooks()`. `main.ts` adds `ConsoleLogger({ json: true })` and
   listens. No CORS.
-- One global filter: an `HttpException` keeps its status with `{ error: message }` (validation
-  messages joined); an error carrying a 4xx `status` (a body parser's) answers that status with its
-  standard reason phrase; anything else is a logged `500 { "error": "Internal server error" }`.
+- One global filter, registered as `APP_FILTER` in `AppModule`: an `HttpException` keeps its status
+  with `{ error: message }` (validation messages joined); anything else is a logged
+  `500 { "error": "Internal server error" }`. Nest 12's Express adapter already turns a body
+  parser's 4xx into an `HttpException`, so a malformed or unsupported body keeps its 400 or 415.
 - Connections: a pool of 3 per instance, at most 3 instances, so 9 per revision, 18 while two
   revisions overlap during a deploy, plus the release job: under the smallest Cloud SQL tier's
   `max_connections`, checked when the tier is created.
@@ -568,13 +572,14 @@ What runs is what gets tested; the cases are §14's.
 
 | Level | Where | Tools |
 |---|---|---|
-| API unit | co-located `*.spec.ts` | Jest, for the pure functions: `permissionsOf`, the CSV parsing |
-| API e2e | `api/test/` | Jest, supertest, Testcontainers Postgres migrated and seeded |
+| API unit | co-located `*.spec.ts` | Vitest, for the pure functions: the environment check, `permissionsOf`, the CSV parsing |
+| API e2e | `api/test/` | Vitest, supertest, Testcontainers Postgres migrated and seeded |
 | Web | `src/**/*.test.tsx` | Vitest, Testing Library, MSW |
 | Flows | `web/e2e/` | Playwright (Chromium) on the compose stack |
 
 - The e2e app is built with `configureApp`; `loginAs` sends a unique `X-Forwarded-For`, so the real
-  throttle stays on and the suite never trips it; the suite runs in band; the token cases are one
+  throttle stays on and the suite never trips it; e2e files run one at a time
+  (`fileParallelism: false`), sharing one seeded database; the token cases are one
   `it.each`; a test-only controller without `@RequirePermission` proves the fail-closed branch;
   expiry is tested by backdating `expires_at`; the 403 body is compared byte for byte.
 - Mutating tests pick a status different from the current one and assert only their own row; a test
@@ -717,7 +722,7 @@ Each: what, why, what it beat, what it costs.
 
 **D1. Two independent apps, contract types mirrored in the web app.** They deploy separately and
 HTTP is their contract; the mirror is about 20 lines. Beat: an npm workspace with a shared package,
-which couples Docker contexts, Netlify, Jest and Vite module formats for those lines; the same
+which couples Docker contexts, Netlify and both apps' builds for those lines; the same
 reasoning rules out a shared auth package (another backend would verify tokens, never log users
 in). Cost: the mirror can drift; the Playwright flows catch it.
 
