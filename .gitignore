@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+/api/src/generated/
 .env
 playwright-report/
 test-results/
