@@ -11,4 +11,6 @@ test-results/
 *.tfvars
 !*.tfvars.example
 .DS_Store
-/docs/
+/docs/*.pdf
+/docs/*.csv
+/docs/superpowers/interview-qa.md
