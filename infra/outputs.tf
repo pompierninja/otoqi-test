@@ -29,8 +29,13 @@ output "deployer_service_account" {
 }
 
 output "runtime_service_account" {
-  description = "The account the API and the release job run as."
+  description = "The account the API runs as."
   value       = google_service_account.runtime.email
+}
+
+output "release_service_account" {
+  description = "The account the release job runs as: the database, never the JWT secret."
+  value       = google_service_account.release.email
 }
 
 output "database_connection_name" {

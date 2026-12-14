@@ -2,7 +2,15 @@
 
 resource "google_service_account" "runtime" {
   account_id   = "otoqi-runtime"
-  display_name = "OTOQI API and release job"
+  display_name = "OTOQI API"
+
+  depends_on = [google_project_service.apis]
+}
+
+# The release job migrates and seeds: it never needs the JWT secret, so it never runs as the API.
+resource "google_service_account" "release" {
+  account_id   = "otoqi-release"
+  display_name = "OTOQI release job"
 
   depends_on = [google_project_service.apis]
 }
@@ -34,7 +42,21 @@ resource "google_secret_manager_secret_iam_member" "runtime_database_password" {
   member    = google_service_account.runtime.member
 }
 
-# The deployer pushes images, then rolls out the job and the service as the runtime account.
+resource "google_project_iam_member" "release_cloudsql_client" {
+  project = var.project_id
+  role    = "roles/cloudsql.client"
+  member  = google_service_account.release.member
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_secret_manager_secret_iam_member" "release_database_password" {
+  secret_id = google_secret_manager_secret.database_password.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.release.member
+}
+
+# The deployer pushes images, then rolls out the job and the service, each as its own account.
 
 resource "google_artifact_registry_repository_iam_member" "deployer_registry" {
   repository = google_artifact_registry_repository.images.name
@@ -59,6 +81,12 @@ resource "google_cloud_run_v2_service_iam_member" "deployer_api" {
 
 resource "google_service_account_iam_member" "deployer_acts_as_runtime" {
   service_account_id = google_service_account.runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = google_service_account.deployer.member
+}
+
+resource "google_service_account_iam_member" "deployer_acts_as_release" {
+  service_account_id = google_service_account.release.name
   role               = "roles/iam.serviceAccountUser"
   member             = google_service_account.deployer.member
 }
