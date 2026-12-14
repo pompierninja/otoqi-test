@@ -34,6 +34,8 @@ const ANY_NUMBER: unknown = expect.any(Number);
 const ADMIN = demoCredentials(Role.admin);
 const THROTTLED_ADDRESS = '203.0.113.7';
 const THROTTLED_CREDENTIALS = { email: 'throttled@otoqi.test', password: 'not-a-password' };
+// RFC 9110 §10.2.3: the seconds to wait before trying again.
+const RETRY_AFTER_HEADER = 'Retry-After';
 
 describe('login', () => {
   let app: NestExpressApplication;
@@ -165,5 +167,8 @@ describe('login', () => {
 
     expect(response.status).toBe(HttpStatus.TOO_MANY_REQUESTS);
     expect(response.body).toEqual({ error: ERROR_MESSAGES.tooManyRequests });
+    const retryAfter = Number(response.get(RETRY_AFTER_HEADER));
+    expect(retryAfter).toBeGreaterThan(0);
+    expect(retryAfter).toBeLessThanOrEqual(LOGIN_THROTTLE.ttl / SECOND_MS);
   });
 });

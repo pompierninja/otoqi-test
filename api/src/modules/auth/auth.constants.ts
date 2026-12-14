@@ -21,8 +21,8 @@ export const ARGON2_OPTIONS = {
 } satisfies HashOptions;
 export const PASSWORD_MAX_LENGTH = 256;
 
+// The only throttler, so it keeps the default name, which gives the headers no suffix.
 export const LOGIN_THROTTLE = {
-  name: 'login',
   ttl: MINUTE_MS,
   limit: 10,
 } satisfies ThrottlerOptions;
