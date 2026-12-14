@@ -1,5 +1,6 @@
-import { SignOutIcon, UserCircleIcon } from '@phosphor-icons/react';
+import { SignOutIcon } from '@phosphor-icons/react';
 import { Alert } from '../../../shared/ui/Alert';
+import { Avatar } from '../../../shared/ui/Avatar';
 import { Button } from '../../../shared/ui/Button';
 import { Spinner } from '../../../shared/ui/Spinner';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
@@ -15,7 +16,8 @@ export function AccountControls({ role }: AccountControlsProps) {
     <div className={styles.controls}>
       {isError && <Alert>{AUTH_ERRORS.generic}</Alert>}
       <span className={styles.role}>
-        <UserCircleIcon className={styles.roleIcon} aria-hidden />
+        {/* The session knows the role, not the person: the avatar wears the role's initial. */}
+        <Avatar name={ROLE_LABEL[role]} />
         {ROLE_LABEL[role]}
       </span>
       <Button

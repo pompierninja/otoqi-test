@@ -1,4 +1,5 @@
 import { CaretDownIcon, CaretUpDownIcon, CaretUpIcon, type Icon } from '@phosphor-icons/react';
+import { Avatar } from '../../../shared/ui/Avatar';
 import { SkeletonRows } from '../../../shared/ui/SkeletonRows';
 import { useCan } from '../../auth/hooks/useCan';
 import { Permission } from '../../auth/types/permission';
@@ -80,7 +81,12 @@ export function TransportTable({ transports, stale, sort, onSortChange }: Transp
                   <td className={styles.code}>{transport.vehicle_plate}</td>
                   <td>{transport.from_location}</td>
                   <td>{transport.to_location}</td>
-                  <td>{transport.driver_name}</td>
+                  <td>
+                    <span className={styles.marked}>
+                      <Avatar name={transport.driver_name} />
+                      {transport.driver_name}
+                    </span>
+                  </td>
                   <td>
                     {canUpdateStatus ? (
                       <StatusSelect transport={transport} />

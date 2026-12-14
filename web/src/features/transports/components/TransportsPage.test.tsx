@@ -169,11 +169,9 @@ describe('TransportsPage', () => {
       COLUMN_LABEL.scheduled_at,
       COLUMN_LABEL.country,
     ]);
-    expect(
-      within(rowOf(FIRST.id))
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent),
-    ).toEqual([
+    // As a screen reader reads each cell: a drawn mark, the driver's avatar or the flag, says nothing.
+    const cells = within(rowOf(FIRST.id)).getAllByRole('cell');
+    const cellNames = [
       FIRST.vehicle_plate,
       FIRST.from_location,
       FIRST.to_location,
@@ -181,7 +179,9 @@ describe('TransportsPage', () => {
       STATUS_LABEL[FIRST.status],
       scheduledText(FIRST.scheduled_at),
       countryName(FIRST.country),
-    ]);
+    ];
+    expect(cells).toHaveLength(cellNames.length);
+    cells.forEach((cell, column) => expect(cell).toHaveAccessibleName(cellNames[column]));
     expect(rowIds()).toEqual(TRANSPORTS.map(({ id }) => id));
   });
 
