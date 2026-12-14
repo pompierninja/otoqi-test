@@ -1,0 +1,12 @@
+/* The native arrow gives way to an inline icon: a data: URI background would break the CSP. */
+.select {
+  composes: box from './Field.module.css';
+  padding-inline-end: var(--adorned-padding);
+  appearance: none;
+  cursor: pointer;
+}
+
+.caret {
+  composes: adornment from './Field.module.css';
+  inset-inline-end: var(--space-4);
+}

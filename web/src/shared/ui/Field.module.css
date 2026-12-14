@@ -1,0 +1,55 @@
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.control {
+  --adorned-padding: calc(var(--space-4) + var(--icon-size) + var(--space-3));
+  position: relative;
+}
+
+/* An icon drawn over the control's padding; clicks go through to the control. */
+.adornment {
+  position: absolute;
+  inset-block: 0;
+  margin-block: auto;
+  color: var(--grey-700);
+  font-size: var(--icon-size);
+  pointer-events: none;
+}
+
+.icon {
+  composes: adornment;
+  inset-inline-start: var(--space-4);
+}
+
+/* The bordered box that TextField and Select compose. */
+.box {
+  width: 100%;
+  height: var(--control-height);
+  padding-inline-start: var(--adorned-padding);
+  border: var(--border-width) solid var(--grey-100);
+  border-radius: var(--input-radius);
+  background: var(--white);
+  color: var(--grey-900);
+  transition: border-color var(--duration-fast);
+}
+
+.box:hover:not(:disabled) {
+  border-color: var(--grey-400);
+}
+
+.box:focus {
+  border-color: var(--grey-900);
+}
+
+.box:disabled {
+  background: var(--grey-section);
+  color: var(--grey-400);
+  cursor: not-allowed;
+}
