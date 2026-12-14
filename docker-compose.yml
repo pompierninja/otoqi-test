@@ -19,7 +19,7 @@ services:
 
   release:
     build: api
-    command: [npx, prisma, migrate, deploy]
+    command: [npm, run, release]
     environment:
       DATABASE_HOST: db
       DATABASE_USER: otoqi
