@@ -4,11 +4,10 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vites
 import { PrismaService } from '../src/database/prisma.service.js';
 import { DEMO_USERS } from '../src/database/demo-users.js';
 import { seedDatabase } from '../src/database/seed.js';
-import { type Country, TransportStatus } from '../src/generated/prisma/enums.js';
+import { TransportStatus } from '../src/generated/prisma/enums.js';
 import { ARGON2_OPTIONS } from '../src/modules/auth/auth.constants.js';
 import { createTestApp } from './app.factory.js';
-
-const BRIEF_DISTRIBUTION: Record<Country, number> = { FR: 72, DE: 59, ES: 57, IT: 42 };
+import { BRIEF_DISTRIBUTION } from './dataset.constants.js';
 
 describe('seed', () => {
   let app: NestExpressApplication;
