@@ -67,6 +67,7 @@ before its block; this plan only adds the decisions the design leaves open.
 | `API_BASE` | `web/src/shared/api/api.constants.ts` | `'/api/v1'` |
 | `APP_LOCALE` | `web/src/features/transports/transports.constants.ts` | `'en-GB'` |
 | `REFETCH_INTERVAL_MS` | `web/src/features/transports/transports.constants.ts` | `30_000` |
+| `STATUS_TONE` | `web/src/features/transports/transports.constants.ts` | `Record<TransportStatus, Tone>` |
 | `REFRESH_LOCK_NAME` | `web/src/features/auth/auth.constants.ts` | `'otoqi-refresh'` |
 | Scripts, `api/package.json` | | `build`, `start`, `start:dev`, `lint`, `typecheck`, `test`, `test:e2e` (`vitest run --config vitest.config.e2e.ts`), `release` (`prisma migrate deploy && node dist/database/seed.main.js`) |
 | Scripts, `web/package.json` | | `dev`, `build`, `preview`, `lint`, `typecheck`, `test` (`vitest run`), `e2e` (`playwright test`) |
@@ -533,9 +534,9 @@ Promise<Transport | null>` (`P2025` → `null`).
 
 ### Task 8.1: Session plumbing
 
-**Files:** Create `web/src/features/auth/permissions.ts`, `api/authApi.ts`,
-`session/sessionStore.ts`, `session/refreshSession.ts`, `session/authorizedFetch.ts`,
-`session/authorizedFetch.test.ts`.
+**Files:** Create `web/src/features/auth/auth.constants.ts`, `types/role.ts`, `types/permission.ts`,
+`types/session.ts`, `api/authApi.ts`, `session/sessionStore.ts`, `session/refreshSession.ts`,
+`session/authorizedFetch.ts`, `session/authorizedFetch.test.ts`, `hooks/useCan.ts`.
 
 **Interfaces:**
 - `Permission` and `Role` enums (mirrors of the API's values); `Session = { token: string; role:
@@ -550,32 +551,37 @@ Promise<Transport | null>` (`P2025` → `null`).
   Permission): boolean`.
 
 - [ ] **Step 1: Failing tests** (MSW): `retries once after refreshing on a 401`; `refreshes once for
-  two concurrent 401s`; `clears the session when the refresh is refused`; `does not refresh when
-  the login itself answers 401`.
+  two concurrent 401s`; `treats a second 401 as final`; `clears the session when the refresh is
+  refused`; `does not refresh when the login itself answers 401`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement per design §6.3. **Step 4:** PASS. Commit
   `feat(web): keep the session in memory and refresh it once`.
 
 ### Task 8.2: Boot, login and shell
 
 **Files:** Create `web/src/app/App.tsx`, `web/src/app/AppShell.tsx` (+ CSS Module),
-`web/src/features/auth/components/LoginPage.tsx` (+ CSS Module), `LoginPage.test.tsx`,
-`web/src/app/App.test.tsx`, `web/src/test/renderWithSession.tsx`; modify `web/src/main.tsx`.
+`web/src/features/auth/auth.copy.ts`, `types/credentials.ts`, `hooks/useLogin.ts`,
+`hooks/useLogout.ts`, `helpers/loginErrorMessage.ts` (+ test), `components/LoginPage.tsx` and
+`components/AccountControls.tsx` (+ CSS Modules), `LoginPage.test.tsx`, `web/src/app/App.test.tsx`,
+`web/src/test/renderWithProviders.tsx`; modify `web/src/main.tsx`.
 
 - [ ] **Step 1: Failing tests:** `signs in and shows the shell`; `shows "Invalid email or password."
-  on 401 and 400`; `shows "Too many attempts. Try again in a minute." on 429`; `restores the session
-  at boot without showing the login page`; `shows the login page at boot when the refresh is
-  refused`; `returns to the login page after logout`; `keeps the shell and shows the error when
-  logout fails`.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement per design §6.1 (login screen) and §6.3; the
-  `QueryClient` is created in `AppShell` with `useState`; copy in named constants. **Step 4:** PASS.
-  Commit `feat(web): sign in, restore the session and sign out`.
+  on 401 and 400`; `shows "Too many attempts. Try again in a minute." on 429`; `clears the previous
+  user's cached data at login`; `restores the session at boot without showing the login page`;
+  `shows the login page at boot when the refresh is refused`; `returns to the login page after
+  logout`; `keeps the shell and shows the error when logout fails`.
+- [ ] **Step 2:** FAIL. **Step 3:** Implement per design §6.1 (login screen) and §6.3: one
+  `QueryClient` in `main.tsx`, above both screens; login and logout are mutations (`useLogin`,
+  `useLogout`) that clear its cache; the boot refresh stays an effect, not a query; copy in named
+  constants. **Step 4:** PASS. Commit `feat(web): sign in, restore the session and sign out`.
 
 ## Block 9: Web transports (`feat/09-web-transports`)
 
-### Task 9.1: Model
+### Task 9.1: Types and helpers
 
-**Files:** Create `web/src/features/transports/model/transport.ts`, `sortTransports.ts`,
-`sortTransports.test.ts`, `format.ts`, `format.test.ts`, `statusTone.ts`.
+**Files:** Create `web/src/features/transports/transports.constants.ts` (`APP_LOCALE`,
+`STATUS_TONE`); `types/transport.ts`, `types/transportStatus.ts`, `types/country.ts`,
+`types/sortKey.ts`, `types/tone.ts`; `helpers/sortTransports.ts`, `helpers/formatScheduledAt.ts`,
+`helpers/countryName.ts`, each with its `.test.ts`.
 
 **Interfaces:** `Transport` (the eight wire fields), `TransportStatus`, `Country`;
 `SortKey = keyof Transport`, `sortTransports(rows: readonly Transport[], key: SortKey, direction:
@@ -594,17 +600,18 @@ Country): string`; `STATUS_TONE: Record<TransportStatus, Tone>`.
 **Files:** Create `api/transportsApi.ts`, `api/transportKeys.ts`, `hooks/useTransports.ts`,
 `hooks/useUpdateTransportStatus.ts`, `components/TransportsPage.tsx`, `FilterBar.tsx`,
 `TransportTable.tsx`, `StatusBadge.tsx`, `StatusSelect.tsx` (+ CSS Modules),
-`components/TransportsPage.test.tsx`; modify `AppShell.tsx`.
+`components/TransportsPage.test.tsx`, `transports.copy.ts`; modify `AppShell.tsx` and
+`web/src/test/renderWithProviders.tsx` (a session with the given permissions).
 
 **Interfaces:** `transportsApi.list(filters): Promise<Transport[]>`,
 `transportsApi.updateStatus(id, status): Promise<Transport>`; `transportKeys.all`,
 `transportKeys.list(filters)`; `useTransports(filters)`; `useUpdateTransportStatus()`.
 
-- [ ] **Step 1: Failing tests** (MSW, `renderWithSession`): `shows the brief's columns`; `sends the
-  chosen filters and leaves "All" out`; `shows badges and no select to a viewer`; `lets an admin
-  change a status and shows it after the refetch` (PATCH body `{ status }`, then the list's new
-  value); `says why on the row when the update fails`; `shows the empty state`; `shows the error
-  state with a retry`.
+- [ ] **Step 1: Failing tests** (MSW, `renderWithProviders` with a session): `shows the brief's
+  columns`; `sends the chosen filters and leaves "All" out`; `shows badges and no select to a
+  viewer`; `lets an admin change a status and shows it after the refetch` (PATCH body `{ status }`,
+  then the list's new value); `says why on the row when the update fails`; `shows the empty state`;
+  `shows the error state with a retry`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement per design §6.1 and §6.4. **Step 4:** PASS. Commit
   `feat(web): list, filter, sort and update transports`.
 
