@@ -4,7 +4,6 @@ import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { REFRESH_SECRET_BYTES, REFRESH_SECRET_ENCODING, SESSION_TTL_MS } from './auth.constants.js';
 import type { Account } from './types/account.js';
-import type { RotatedSecret } from './types/rotated-secret.js';
 import type { SessionSecret } from './types/session-secret.js';
 
 // The secret carries 256 random bits: a fast hash leaves nothing to guess.
@@ -23,7 +22,7 @@ export class SessionsService {
       data: { user_id: userId, refresh_hash: hashSecret(secret), expires_at: expiresAt },
       select: { id: true },
     });
-    return { sessionId: id, secret, expiresAt };
+    return { sessionId: id, secret, expiresAt, userId };
   }
 
   // Read from the user's side: one statement, where a nested select from the session sends two.
@@ -34,7 +33,7 @@ export class SessionsService {
     });
   }
 
-  async rotate(sessionId: string, secret: string): Promise<RotatedSecret | null> {
+  async rotate(sessionId: string, secret: string): Promise<SessionSecret | null> {
     const nextSecret = generateSecret();
     // Compare-and-set: only the current secret of a live session moves it to the next one.
     const [rotated] = await this.prisma.session.updateManyAndReturn({
