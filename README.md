@@ -38,4 +38,6 @@ Coming with block 12.
 
 ## How AI was used
 
-Coming with block 12.
+The app was designed with Claude Code before any code was written, through several review rounds,
+then built block by block, one pull request per block. The design and the implementation plan are in
+[`docs/superpowers/`](docs/superpowers/). The full account comes with block 12.

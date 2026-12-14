@@ -1,0 +1,848 @@
+# Mini OTOQI: implementation design
+
+v5, 2026-12-14. Written with Claude Code before any code, through several review rounds, and kept
+in the repository with the implementation plan (`docs/superpowers/plans/`) to show how the app was
+designed. The README carries what a user of the repository needs.
+
+## 1. Intent
+
+A mini demo project: OTOQI's transport list behind an authenticated API, deployed, secure, tested
+and documented, small enough to walk through and defend line by line. The bar is production-grade
+and staff level without over-engineering: every piece is the smallest thing that is right, every
+rare case is named in §15 instead of built, and every choice can be explained with its reason, the
+alternative it beat and its cost (§13).
+
+**Goals**
+- The brief's contract (methods, payloads, status codes, error bodies, JWT claims, the 403 message
+  with its em dash), served under `/api/v1`: a prefix chosen for versioning. The API URL to submit
+  is therefore `https://…/api/v1`.
+- Secure by default: a route is `@Public()` or declares the permission it needs, nothing else
+  passes; a stolen token can be revoked; no long-lived credential is readable by JavaScript.
+- `docker compose up --build` runs the whole stack with the two test accounts.
+- Delivered in small blocks, each reviewable and green on its own (§11).
+
+**Non-goals**: signup, password reset, pagination, search, i18n, push updates, dark mode, an admin
+UI; and everything in §15.
+
+**Anti-goals** (failure even if it works): a mechanism for a case this demo will not meet; a class,
+file, folder or package with one speculative consumer; a wrapper that only forwards; a dependency for
+what the platform does; a secret in the repository or the bundle; a test that tests a mock or the
+framework; a comment that restates the code; any link to another project.
+
+## 2. Engineering rules
+
+These hold for every block and are what a review checks first.
+
+**Simplicity (ponytail)**
+- Before writing code: does it need to exist? Then stdlib, then the platform, then a dependency
+  already installed, then the minimum code.
+- A rare or advanced case is described in §15 (what, why not now, what we would do), not built,
+  unless leaving it out is a real vulnerability or breaks the brief.
+- No interface with one implementation, no factory for one product, no `utils/` grab bag, no config
+  for a value that never changes, no scaffolding for later. Deletion beats addition.
+
+**Structure**
+- The tree says what the app does: Nest modules with `dto/`, `guards/`, `decorators/`; React
+  `app/`, `features/`, `shared/`; one folder per kind of thing the app has, none empty.
+- Dependencies point one way: features → shared (web), feature modules → common and database (API);
+  `authorization` never imports `auth`. The one allowed edge between web features: transports uses
+  auth's `authorizedFetch` and `useCan`.
+- Two concerns that change for different reasons live apart (authentication and authorization,
+  credentials and sessions, the HTTP client and auth).
+
+**Clean code**
+- Names carry the meaning; enums for closed sets; small functions doing one thing; early returns;
+  no flag arguments.
+- No magic string, no magic number: a value that carries meaning (HTTP statuses through
+  `HttpStatus`, durations, limits, cookie, header and environment names, metadata keys, the
+  contract's error messages, route paths, permissions, query keys, user-facing copy) is a named
+  constant or an enum, defined once next to its owner; tests import the same constants.
+- A helper exists when it gives one rule a single home that more than one place reads, or when it is
+  the framework's documented idiom; otherwise the code reads inline.
+- Errors handled where something can be done about them, never swallowed.
+- TypeScript `strict`, no `any`, no non-null assertion without proof, no `@ts-ignore`, no disabled
+  lint rule.
+- React: hooks unconditional and before any early return, complete effect dependencies with
+  cleanup, stable keys, no component defined inside another, derived state computed, not stored.
+
+**Comments**: none by default; one line only for a why the code cannot show.
+
+**No hacks, no whack-a-mole**: a defect is fixed at its cause, once, everywhere it applies.
+
+**Robustness**: validation at every trust boundary, fail fast on bad configuration, explicit
+`select` (a new column never leaks into a response), expiries computed on one clock (the API's).
+
+**Tests**: each block ships the tests of its happy path and of its edge cases from §14, through
+public interfaces (HTTP for the API, the DOM for the web app); unit tests for pure functions only;
+no snapshots, no coverage target, no test of the framework's own behaviour.
+
+**Tooling**: ESLint with typed rules (`no-floating-promises`, `no-misused-promises`, React hooks),
+Prettier, `tsc --noEmit`; all in CI.
+
+**Git and pull requests** (the history is read as part of the work)
+- Conventional Commits 1.0: `type(scope): subject`. Types `feat`, `fix`, `refactor`, `test`, `docs`,
+  `build`, `ci`, `chore`; scopes `api`, `web`, `db`, `auth`, `authz`, `transports`, `infra`, `ci`,
+  `deps`.
+- Subject in the imperative, lowercase, no final period, about 50 characters (72 at most); a body
+  only for a non-obvious why, wrapped at 72.
+- One logical change per commit, every commit green, tests in the commit of the code they cover; no
+  `wip` or `fix typo` commit is ever pushed.
+- One branch and one pull request per block. PR title in the commit format; description in English
+  with **Summary**, **Changes**, **How to test** (exact commands), **Decisions** (choices and
+  deviations from this design, each with its reason), **Out of scope**.
+- Merged with "Rebase and merge".
+
+**Definition of done for a block**
+1. Lint, typecheck and tests green locally, and in CI on the pull request.
+2. The diff re-read line by line against these rules.
+3. This design and the block's tasks re-read: the delivery matches them exactly, nothing missing,
+   nothing extra; any deviation is fixed or stated in the PR's Decisions.
+4. README current; nothing stray in the tree.
+
+## 3. Stack
+
+| Layer | Choice |
+|---|---|
+| Runtime | Node 24 LTS (`.nvmrc`), TypeScript strict, npm |
+| API | NestJS 11 (Express 5), `@nestjs/config`, `class-validator`, `@nestjs/jwt`, `@nestjs/throttler`, `helmet`, `cookie-parser`, `argon2` |
+| Data | PostgreSQL 17, Prisma (schema, migrations, client) |
+| Web | React 19 + Vite SPA, TanStack Query, CSS Modules on OTOQI's colour tokens, Fontsource (DM Sans), Phosphor icons |
+| Tests | API: Jest, supertest, Testcontainers. Web: Vitest, Testing Library, MSW. Flows: Playwright (Chromium) on the compose stack |
+| Local | Docker Compose: Postgres, release job, API, web |
+| Deploy | Cloud Run service + Cloud Run job, Cloud SQL, Secret Manager, Artifact Registry, Terraform; Netlify |
+| CI/CD | GitHub Actions, one workflow, deploy gated on checks, Workload Identity Federation, actions pinned to commit SHAs |
+
+Versions pinned to the latest stable at scaffold time; Prisma 7's specifics (driver adapter,
+`prisma.config.ts`, generated client output and CommonJS format, `openssl` on the slim image) are
+checked in block 2's tasks.
+
+## 4. Repository
+
+```
+otoqi-test/
+├── api/
+├── web/
+├── infra/
+├── .github/workflows/ci.yml
+├── docker-compose.yml
+├── netlify.toml
+├── .nvmrc  .editorconfig  .prettierrc  .gitignore
+└── README.md
+```
+
+- Origin `https://github.com/pompierninja/otoqi-test.git`. Self-contained.
+- `.gitignore`: `node_modules`, `dist`, `.env`, coverage and test reports, Terraform state and
+  `.terraform`, `.DS_Store`, the generated Prisma client, and in `docs/` the brief's PDF, its CSV
+  and the candidate's interview notes. The design and the plan are committed under
+  `docs/superpowers/`.
+- The brief's PDF is not committed (OTOQI's document); the README restates what matters. The CSV
+  lives once, as the seed's data.
+- Two independent apps, no npm workspace, no shared package (D1).
+
+## 5. API
+
+### 5.1 Tree
+
+`common/` holds only what no feature owns; a guard lives with its concern.
+
+```
+api/
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/                         generated SQL, reviewed and committed
+├── src/
+│   ├── main.ts                             create, configureApp(app), listen
+│   ├── app.setup.ts                        configureApp(): API_PREFIX + versioning, JSON body only, helmet, cookie-parser, no-store, trust proxy, shutdown hooks
+│   ├── app.module.ts                       config, database, throttler; APP_GUARD AuthGuard → PermissionsGuard; APP_FILTER
+│   ├── config/
+│   │   └── env.validation.ts               env class validated by ConfigModule at boot
+│   ├── common/
+│   │   ├── decorators/public.decorator.ts  read by both guards
+│   │   ├── errors/error-messages.ts        ERROR_MESSAGES: the contract's strings, one place
+│   │   ├── filters/http-exception.filter.ts
+│   │   └── types/express-request.d.ts      request.user typed once: { id, sessionId, role }
+│   ├── database/
+│   │   ├── database.module.ts              @Global, exports PrismaService
+│   │   ├── prisma.service.ts
+│   │   ├── seed.ts                         parseTransportsCsv(), seedDatabase(prisma)
+│   │   ├── seed.main.ts                    the release job's entry: one connection, seedDatabase, exit
+│   │   └── seed-data/transports.csv
+│   └── modules/
+│       ├── auth/                           who you are
+│       │   ├── auth.module.ts
+│       │   ├── auth.constants.ts           ACCESS_TOKEN_TTL, SESSION_TTL, REFRESH_COOKIE, ARGON2_OPTIONS, LOGIN_THROTTLE
+│       │   ├── auth.controller.ts          login, refresh, logout; sets and clears the cookie
+│       │   ├── auth.service.ts             login(), refresh(), logout(): credentials (argon2id), access token
+│       │   ├── sessions.service.ts         sessions: create, rotate (compare-and-set), revoke, read live
+│       │   ├── guards/auth.guard.ts        verifies the JWT and its live session, sets request.user
+│       │   └── dto/
+│       │       ├── login.dto.ts
+│       │       └── token.response.ts
+│       ├── authorization/                  what you may do; a folder, not a Nest module (nothing to provide)
+│       │   ├── permission.enum.ts
+│       │   ├── role-permissions.ts         ROLE_PERMISSIONS, permissionsOf()
+│       │   ├── decorators/require-permission.decorator.ts
+│       │   └── guards/permissions.guard.ts
+│       └── transports/
+│           ├── transports.module.ts
+│           ├── transports.controller.ts
+│           ├── transports.service.ts
+│           └── dto/
+│               ├── list-transports.query.ts
+│               └── update-transport-status.dto.ts
+└── test/                                   jest-e2e.json, Testcontainers setup, helpers (loginAs, signTestToken), *.e2e-spec.ts
+```
+
+Rules:
+- Controllers speak HTTP: DTO in, response out, `null` → 404. Services never throw HTTP exceptions.
+- `AuthService` runs the use cases and keeps hashing and signing private; `SessionsService` owns
+  the session rows. They change for different reasons: the credential policy, the session policy.
+- `authorization` reads `request.user.role` (typed by Prisma's `Role`) and never imports `auth`;
+  `auth` imports `permissionsOf()` to put the permissions in its response.
+- The dataset's field names (`vehicle_plate`, `scheduled_at`…) are the one vocabulary of the DB,
+  the Prisma models, the API and the web app: no mapping layer.
+- `Role`, `TransportStatus` and `Country` are declared once in `schema.prisma` and generated into
+  TypeScript.
+
+### 5.2 Data model
+
+```prisma
+enum Role            { admin viewer }
+enum TransportStatus { Start inGoing Finish atRisk }
+enum Country         { FR DE IT ES }
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  password_hash String
+  role          Role
+  sessions      Session[]
+  @@map("users")
+}
+
+model Transport {
+  id            String          @id
+  vehicle_plate String
+  from_location String
+  to_location   String
+  driver_name   String
+  status        TransportStatus
+  scheduled_at  DateTime        @db.Timestamptz
+  country       Country
+  @@map("transports")
+}
+
+model Session {
+  id           String    @id @default(uuid()) @db.Uuid
+  user_id      String    @db.Uuid
+  user         User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  refresh_hash Bytes
+  expires_at   DateTime  @db.Timestamptz
+  revoked_at   DateTime? @db.Timestamptz
+  @@map("sessions")
+}
+```
+
+**Indexes**: each serves a query the API runs.
+
+| Index | Serves |
+|---|---|
+| `users.email` unique | the login lookup |
+| `sessions.id` primary key | the liveness read on every authenticated request; the refresh's compare-and-set |
+| `transports.id` primary key | the status update |
+
+No index on `status` or `country` (four values each, and the list returns the whole filtered array,
+so the planner reads the table either way), none on `sessions.user_id` (no request reads by user).
+Both arrive with the features that would read them (§15).
+
+### 5.3 Migrations and seed
+
+- `prisma migrate dev` generates each migration as SQL, reviewed and committed;
+  `prisma migrate deploy` applies them, never at app boot.
+- `src/database/seed.ts` loads the two demo accounts (the brief publishes their passwords; the seed
+  hashes them with `ARGON2_OPTIONS`) and the 230 transports, with
+  `createMany({ skipDuplicates: true })` (`INSERT … ON CONFLICT DO NOTHING`): idempotent, it never
+  overwrites an admin's change.
+- The CSV is ours and committed, not a trust boundary: lines split on `/\r?\n/`, empty lines
+  skipped, eight fields per line or the seed stops. The enum types and the primary key reject bad
+  values and duplicates in the database itself.
+- The release job runs `prisma migrate deploy`, then `node dist/database/seed.main.js`. Compose, the
+  e2e suite and prod take the same path.
+
+### 5.4 Authentication
+
+Follows OWASP's Password Storage, Authentication and Session Management cheat sheets; RFC 8725
+(pin the JWT algorithm); RFC 9700 (refresh token rotation with reuse detection); RFC 6749 §5.1
+(`Cache-Control: no-store`); RFC 6265bis (cookie prefixes, `SameSite`).
+
+**One session row per login**, and two credentials bound to it:
+
+| | Access token | Refresh token |
+|---|---|---|
+| Form | JWT HS256, algorithm pinned: `user_id`, `role`, `sid`, `iat`, `exp` | `<sid>.<secret>`, the secret 256 random bits |
+| Lifetime | 1 h (the brief) | the session's 12 h, never extended |
+| Lives in | browser memory | cookie `__Secure-refresh_token`: `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`, `Max-Age` to the session's end |
+| Server side | checked against its session on every request | the secret's SHA-256 in `sessions.refresh_hash` |
+| Revoked | with its session, at the next request | with its session |
+
+**Login** `POST /api/v1/auth/login`, public
+1. Throttled: 10 requests per minute per client address (`@nestjs/throttler`, default tracker,
+   `req.ip` behind `trust proxy` 1), then 429 with `ERROR_MESSAGES.tooManyRequests`.
+2. DTO: email trimmed and lowercased in its `@Transform`, `IsEmail`; password non-empty, at most 256
+   characters.
+3. User lookup, then `argon2.verify`. Unknown email: verify against a dummy hash computed at boot
+   with the same `ARGON2_OPTIONS`, so the response time does not reveal which emails exist.
+4. Failure, either reason → `401 { "error": "Invalid credentials" }`.
+5. Success → a session row (`refresh_hash`, `expires_at = now + 12 h`), the cookie set, body
+   `{ token, role, expires_in: 3600, permissions }`.
+
+**Refresh** `POST /api/v1/auth/refresh`, public, reads the cookie
+1. A cookie that does not parse as `<sid>.<secret>` → 401.
+2. One compare-and-set rotates it: `updateMany` where `id = sid`, `refresh_hash = hash(secret)`, not
+   revoked and not expired, setting the next secret's hash. One row updated → a new cookie and a new
+   access token signed with the user's current role, read from the database: a demotion applies at
+   the next refresh.
+3. No row updated → the session is revoked if it is still live. If that revocation changed a row,
+   the secret was a rotated one coming back: the client or a thief holds a copy, and a warning is
+   logged (session and user ids, never a secret). Either way, 401.
+
+The session is the token family: any secret but the current one ends it, however many rotations ago
+it was issued. No transaction is needed: each step is one atomic statement.
+
+**Logout** `POST /api/v1/auth/logout`, public: without a cookie, 204 at once; otherwise the session
+whose current secret matches is revoked, the cookie cleared, 204.
+
+**Guards**, both global, registered in this order (Nest runs global guards in registration order):
+1. `AuthGuard`: `@Public()` passes. Otherwise `Authorization: Bearer <jwt>` (scheme
+   case-insensitive), verified with HS256 pinned, then its `sid` session read by primary key: it must
+   exist, be unrevoked and unexpired. `request.user = { id, sessionId, role }` from the token's
+   claims, as the brief specifies them. Anything else → `401 { "error": "Unauthorized" }`. Never
+   read from the query string or a cookie.
+2. `PermissionsGuard`: `@Public()` passes. No identity, no `@RequirePermission()` on the route, or a
+   permission `permissionsOf(role)` does not include → `403` with `ERROR_MESSAGES.forbidden`
+   (`Forbidden — admin role required`, em dash U+2014 included). A forgotten decorator fails closed.
+
+Guards run before pipes, so a viewer's invalid body gets 403.
+
+**A stolen token**: every credential belongs to a session, and revoking the session kills both. A
+logout, a refresh secret replayed, or an incident (`sessions.updateMany` by `user_id`, one statement)
+ends the session; the access token stops at its next request, the refresh token at its next use.
+
+**CSRF**: the refresh token rides a first-party cookie, so cross-site requests are what to close.
+`SameSite=Strict` keeps the cookie off them; the API parses JSON bodies only, which a cross-site
+form cannot send, so no login into an attacker's account; there is no CORS; and a request that
+carried no cookie never gets a `Set-Cookie` back (a refresh 401 sets none, a logout without a cookie
+returns at once), so a cross-site POST cannot log anyone out.
+
+**Why the cookie is first-party**: the browser calls its own origin's `/api/*`, which Netlify (prod)
+and Vite (local) forward with the path unchanged. Safari blocks third-party cookies outright;
+`netlify.app` is on the Public Suffix List, so even another Netlify site is cross-site. `__Secure-`
+rather than `__Host-`: the latter forces `Path=/`, which would send the refresh token with every API
+call. Direct clients (curl) use the Bearer header against the Cloud Run URL.
+
+**Secrets and parameters**
+- JWT secret: 32 random bytes in base64, from Secret Manager; decoded at boot, refused below 32
+  bytes (RFC 7518 §3.2).
+- Argon2id at OWASP's minimum parameters (19 MiB, t=2, p=1), in `ARGON2_OPTIONS`.
+- Lifetimes, the throttle limit and the cookie's name and attributes are constants in
+  `auth.constants.ts`.
+
+### 5.5 Endpoints
+
+Base path `/api/v1` (`setGlobalPrefix('api')`, URI versioning, `defaultVersion: '1'`). Every
+response carries `Cache-Control: no-store`.
+
+| Request | Access | Responses |
+|---|---|---|
+| `POST /auth/login` | public, throttled | 200 `{token, role, expires_in, permissions}` + cookie · 400 · 401 `Invalid credentials` · 429 |
+| `POST /auth/refresh` | refresh cookie | 200 same body + rotated cookie · 401 |
+| `POST /auth/logout` | refresh cookie | 204 |
+| `GET /transports?status=&country=` | `transports:read` | 200 `Transport[]` ordered by `scheduled_at, id` · 400 · 401 · 403 |
+| `PATCH /transports/:id` | `transports:update-status`, body exactly `{status}` | 200 `Transport` · 400 · 401 · 403 · 404 `Transport not found` |
+
+- `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })`: an unknown
+  field or query parameter is a 400, never dropped silently.
+- `PATCH` is one `update` on the primary key with an explicit `select`; Prisma's `P2025` (no such
+  row) becomes `null` in the service, the controller's 404. The current status again is a 200. Any
+  status may follow any status: the brief defines no lifecycle. Two admins on one row: the last
+  write wins.
+- `scheduled_at` serialises as ISO 8601 UTC (`…T08:00:00.000Z`).
+
+### 5.6 Conveniences
+
+| Convenience | Call sites |
+|---|---|
+| `@Public()` | the three auth routes; read by both guards |
+| `@RequirePermission(permission)` (`SetMetadata`) | the transport routes; read by `PermissionsGuard` |
+| `permissionsOf(role): readonly Permission[]` | the login and refresh body, `PermissionsGuard` |
+| `request.user` typed by module augmentation | written by `AuthGuard`, read by `PermissionsGuard`, no casts |
+| `configureApp(app)` | `main.ts` and the e2e setup: the tests run the real app |
+| `REFRESH_COOKIE` (name and attributes) | set by login and refresh, cleared by logout with the same attributes |
+| `loginAs(role)`, `signTestToken(payload, options?)` | every authenticated e2e case; the expired, forged, `alg: none` and HS512 cases |
+
+Left out on purpose: `can()` (it would wrap `permissionsOf(role).includes()` for one caller),
+`@Roles()` (routes would name roles), `@CurrentUser()` (no handler reads the user), a policy engine,
+`Result` types, base services or repositories over Prisma, a response envelope (it would break the
+contract's bare bodies).
+
+### 5.7 Configuration and bootstrap
+
+- `ConfigModule.forRoot({ isGlobal: true, validate })` with a class-validator env class:
+  `DATABASE_URL`, `JWT_SECRET`, `PORT`; the process exits before listening if one is missing or
+  weak. `JwtModule.registerAsync` reads the secret and pins HS256 and the 1 h lifetime.
+- `configureApp(app)` in `app.setup.ts`, called by `main.ts` and the e2e setup: the `/api` prefix and
+  URI versioning; Nest's default parsers off and `app.useBodyParser('json')` alone; `helmet()`;
+  `cookie-parser`; `Cache-Control: no-store`; `trust proxy` 1 (Cloud Run's front end appends the
+  client address); `enableShutdownHooks()`. `main.ts` adds `ConsoleLogger({ json: true })` and
+  listens. No CORS.
+- One global filter: an `HttpException` keeps its status with `{ error: message }` (validation
+  messages joined); an error carrying a 4xx `status` (a body parser's) answers that status with its
+  standard reason phrase; anything else is a logged `500 { "error": "Internal server error" }`.
+- Connections: a pool of 3 per instance, at most 3 instances, so 9 per revision, 18 while two
+  revisions overlap during a deploy, plus the release job: under the smallest Cloud SQL tier's
+  `max_connections`, checked when the tier is created.
+
+## 6. Web
+
+### 6.1 Look and feel
+
+OTOQI's own identity, read from the CSS variables of otoqi.com and matched to its home page
+(2026-12-14):
+- **Colours**, as tokens named after theirs: white everywhere, red `#e62319` (`--red-500`) for the
+  wordmark, the primary action and emphasis, its hover `#a31912` (`--red-700`); near-black `#191919`
+  (`--grey-900`) for text and the dark button; `#4c4c4c` (`--grey-700`) for secondary text, `#999`
+  for placeholders; `#e5e5e5` (`--grey-100`) for borders and hairlines; `#fafafa`
+  (`--grey_section`) for the table's header band and hovered rows.
+- **Buttons**, pills (`--button_radius: 100px`), medium-weight labels: primary filled red with white
+  text; dark filled `#191919`; outline white with a 1.5px `#191919` border (logout, retry, reset).
+  Hover darkens the fill or the border, never moves the button.
+- **Inputs and selects**, as their address fields: white, 1px `#e5e5e5` border, 8px radius, about
+  48px tall, a leading outline icon, grey placeholder, the border turning `#191919` on focus with a
+  visible focus ring.
+- **Type**: their Centra No2 is licensed and served from their CDN, so it is neither hot-linked nor
+  copied; DM Sans, a free geometric sans close to it, is self-hosted through Fontsource. Titles
+  follow their hero: a light weight in near-black, the key word bold in red ("Sign in",
+  "Transports"). `tabular-nums` for ids, plates and dates.
+- **Layout**: a white top bar with the red text wordmark (no OTOQI logo file), the role and an
+  outline "Log out" pill on the right; generous white space; the table on white with hairlines and
+  pill badges; Phosphor outline icons; no ornament.
+- **Status badges** are coloured because the brief asks for them: toned text on a faint tint of the
+  same tone, from their palette. `atRisk` red (`#a31912` on their pink `#facdcd`), `inGoing` blue
+  (`#7a94f7`), `Finish` green (`#05944f` on `#e6f4ed`), `Start` grey. A tone too light for text is
+  darkened with `color-mix()` so every badge clears 4.5:1. The word is always written. For an admin
+  the badge is the select itself: its closed face carries the tone of its current value.
+
+Screens:
+- **Login**: the wordmark, a light "Sign in" title with its bold red word, email
+  (`autocomplete="username"`, envelope icon) and password (`autocomplete="current-password"`, lock
+  icon), a full-width red pill button, the error under the form (`role="alert"`): 401 or 400 →
+  "Invalid email or password."; 429 → "Too many attempts. Try again in a minute."; anything else →
+  "Something went wrong. Please try again.". All copy in named constants.
+- **Transports**: top bar; title with the count; filter bar (status, country, reset); the table with
+  the brief's columns: Transport ID, Vehicle plate, Departure, Destination (two columns, as in the
+  brief's mock-up), Driver, Status, Scheduled (date, time and zone in the viewer's time zone,
+  formatted with `APP_LOCALE = 'en-GB'` so the zone reads `CEST`), Country. Sticky header, sortable
+  columns, horizontal scroll inside the card on narrow screens, a 16px page gutter. Loading, error
+  with retry, empty.
+
+CSS: `tokens.css` (colours, radii, spacing, type scale) and `base.css` global, one CSS Module per
+component, native controls styled to the tokens; `build.assetsInlineLimit: 0`, so no asset becomes a
+`data:` URI the CSP would block.
+
+### 6.2 Tree
+
+Dependencies point `app → features → shared`; transports reaches auth only through
+`authorizedFetch` and `useCan`.
+
+```
+web/
+├── e2e/                                    Playwright flows
+├── vite.config.ts                          /api proxy to API_PROXY_TARGET (default localhost:3000)
+└── src/
+    ├── main.tsx
+    ├── app/
+    │   ├── App.tsx                         boot restore, then LoginPage or AppShell
+    │   └── AppShell.tsx                    QueryClientProvider born at login, top bar, TransportsPage
+    ├── features/
+    │   ├── auth/
+    │   │   ├── api/authApi.ts
+    │   │   ├── session/
+    │   │   │   ├── sessionStore.ts         token, role, permissions; useSession()
+    │   │   │   ├── refreshSession.ts       single flight inside navigator.locks
+    │   │   │   └── authorizedFetch.ts      bearer, one refresh-and-retry on 401
+    │   │   ├── permissions.ts              Permission (contract mirror), useCan()
+    │   │   └── components/LoginPage.tsx
+    │   └── transports/
+    │       ├── api/
+    │       │   ├── transportsApi.ts
+    │       │   └── transportKeys.ts        query-key factory
+    │       ├── hooks/
+    │       │   ├── useTransports.ts
+    │       │   └── useUpdateTransportStatus.ts
+    │       ├── model/                      framework-free code of the feature
+    │       │   ├── transport.ts            wire types and enums, mirroring the contract
+    │       │   ├── sortTransports.ts
+    │       │   ├── format.ts               formatScheduledAt(), countryName(); Intl instances built once
+    │       │   └── statusTone.ts           STATUS_TONE: Record<TransportStatus, Tone>
+    │       └── components/                 TransportsPage, FilterBar, TransportTable, StatusBadge, StatusSelect
+    ├── shared/
+    │   ├── api/http.ts                     fetch, JSON, ApiError; knows nothing of auth
+    │   ├── ui/                             Button, Select, TextField
+    │   └── styles/                         tokens.css, base.css
+    └── test/                               Vitest setup, MSW server and handlers, renderWithSession()
+```
+
+### 6.3 Session
+
+- The access token, the role and the permissions live in a module-level store read with
+  `useSyncExternalStore`; never in `localStorage` or `sessionStorage`; the JWT is never decoded.
+- Boot: one refresh restores the session behind a neutral loading state, so a logged-in user never
+  sees the login page flash, and a first visit simply lands on login.
+- A 401 on an authenticated request triggers one refresh, then one retry; a second 401 is final. The
+  retry is safe for any method: the 401 comes from the guard, before the handler ran.
+- Refresh is one shared promise within a tab, inside `navigator.locks.request` across tabs: React
+  StrictMode, two concurrent 401s or two tabs restored together never present the same secret twice
+  (which would read as a reuse and end the session).
+- A failed refresh clears the store and shows the login page.
+- Logout clears the store once the API answered 204; otherwise it shows the generic error, so a
+  shared machine never keeps a live cookie behind a logged-out screen.
+- The `QueryClient` lives in `AppShell`: born at login, gone at logout, so the next user starts from
+  an empty cache.
+
+### 6.4 List and update
+
+- Filters: two native selects → `transportKeys.list({ status, country })` →
+  `GET /api/v1/transports?…`; "All" leaves the parameter out. Filtering stays server-side (the
+  contract); `placeholderData: keepPreviousData` keeps the table steady; `refetchInterval` of 30 s
+  keeps the list current for ops monitoring; queries retry only on a network error or a 5xx.
+- Sort: client-side, every column, `aria-sort`, `Intl.Collator` for accented names; default the
+  server's order.
+- Update: `useCan(Permission.TransportsUpdateStatus)` shows a `StatusSelect`, otherwise the badge.
+  The mutation's `onSuccess` returns the `invalidateQueries` promise, so it stays pending until the
+  list has refetched: no reload, the server stays the source of truth, and the cell never flashes the
+  old status. While pending, the select is disabled and shows the requested value; on error it falls
+  back to the server value and the row says why. A changed row can leave the filtered view, as
+  intended.
+- No router (two screens chosen by the session), no state library.
+
+**Conveniences**
+
+| Convenience | Call sites |
+|---|---|
+| `useSession(): Session \| null` | `App` (login or shell), the top bar |
+| `useCan(permission): boolean` | the row's status cell: `StatusSelect` or `StatusBadge`, no role named |
+| `transportKeys.all`, `transportKeys.list(filters)` | `useTransports` reads `list`, the mutation invalidates `all` |
+| `authorizedFetch<T>(path, init?)` | `transportsApi.list`, `transportsApi.updateStatus` |
+| `http<T>(path, init?)`, `ApiError` | `authApi`, `authorizedFetch` |
+| `formatScheduledAt(iso)`, `countryName(code)` | the table cells, the country filter |
+| `STATUS_TONE` | `StatusBadge`, `StatusSelect`; a status without a tone does not compile |
+| `renderWithSession(ui, { permissions })` | the table and select tests |
+
+Left out: a `<Can>` component, a `useAuth` context over the store, a generic `useApiQuery`.
+
+## 7. Security
+
+| Threat | Measure |
+|---|---|
+| Password database leak | argon2id at OWASP parameters; only hashes stored |
+| Account enumeration | same 401 body, comparable timing (dummy hash) |
+| Online guessing, CPU exhaustion | 10 login requests per minute per client address |
+| Forged or expired access token | HS256 pinned, 256-bit secret, `exp` enforced, 1 h |
+| Stolen token | both credentials bound to a revocable session; a replayed refresh secret ends it |
+| Demoted user | the role is re-read from the database at every refresh, so within the hour |
+| XSS | React escaping, no `dangerouslySetInnerHTML`, a `'self'`-only CSP; the refresh token is httpOnly, so a script can use it while it runs but never carry it away |
+| CSRF, login CSRF | `SameSite=Strict`, JSON-only bodies, no CORS, no `Set-Cookie` on a request that sent no cookie |
+| Token responses cached | `Cache-Control: no-store` on every API response |
+| A route left open | deny by default: `@Public()` or a permission |
+| Privilege escalation | permission matrix enforced server side; the web app only hides controls |
+| Mass assignment, injection | whitelisted DTOs, Prisma's parameterised queries |
+| Information leaks | generic 500, no stack trace, no `X-Powered-By`, explicit `select` |
+| Clickjacking, sniffing | `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`; the `.app` TLD is HSTS-preloaded |
+| Secret exposure | Secret Manager into Cloud Run at pinned versions; the Terraform state bucket private and owner-only; `.env` gitignored; CI through WIF, no key file |
+| Database reach | dedicated Cloud SQL instance, no authorised networks, TLS only, Cloud Run's socket |
+| Supply chain | lockfiles, `npm ci`, actions pinned to commit SHAs, workflow token read-only except the deploy job's `id-token` |
+
+## 8. Tests
+
+What runs is what gets tested; the cases are §14's.
+
+| Level | Where | Tools |
+|---|---|---|
+| API unit | co-located `*.spec.ts` | Jest, for the pure functions: `permissionsOf`, the CSV parsing |
+| API e2e | `api/test/` | Jest, supertest, Testcontainers Postgres migrated and seeded |
+| Web | `src/**/*.test.tsx` | Vitest, Testing Library, MSW |
+| Flows | `web/e2e/` | Playwright (Chromium) on the compose stack |
+
+- The e2e app is built with `configureApp`; `loginAs` sends a unique `X-Forwarded-For`, so the real
+  throttle stays on and the suite never trips it; the suite runs in band; the token cases are one
+  `it.each`; a test-only controller without `@RequirePermission` proves the fail-closed branch;
+  expiry is tested by backdating `expires_at`; the 403 body is compared byte for byte.
+- Mutating tests pick a status different from the current one and assert only their own row; a test
+  that changes a user creates its own.
+- Playwright runs Chromium: WebKit does not keep `Secure` cookies on `http://localhost`.
+
+## 9. Run and deploy
+
+### 9.1 Local
+
+```bash
+docker compose up --build        # db → release → api → web, then open http://localhost:8080
+```
+
+| Service | Role |
+|---|---|
+| `db` | `postgres:17-alpine` on `127.0.0.1:5434` (off the default port); healthcheck `pg_isready -h 127.0.0.1` with a `start_period` (the image's first-boot server listens on the Unix socket only) |
+| `release` | API image: `prisma migrate deploy`, then the seed; starts once `db` is healthy |
+| `api` | API image on 3000, starts once `release` completed successfully |
+| `web` | built SPA served by `vite preview` on 8080, `API_PROXY_TARGET=http://api:3000` |
+
+Development: `docker compose up -d db release`, then `npm run start:dev` in `api/` and
+`npm run dev` in `web/`. The compose file carries a JWT secret named as dev-only.
+
+### 9.2 Cloud
+
+```
+push main ─► ci.yml: checks (api, web, flows, terraform validate)
+                └─► deploy (needs checks): image (tag = git sha) ─► job otoqi-release (wait) ─► service otoqi-api
+          ─► Netlify: typecheck, tests, build of web/
+
+browser ─► Netlify   /         static SPA
+                     /api/*  ─► Cloud Run otoqi-api ─► Cloud SQL (unix socket)
+curl    ─► Cloud Run otoqi-api (Bearer)
+```
+
+Terraform, one root module split by concern (`backend.tf`, `variables.tf`, `database.tf`,
+`secrets.tf`, `iam.tf`, `registry.tf`, `run.tf`, `wif.tf`, `outputs.tf`), in the project's own GCP
+project created once by hand, state in a private, versioned, owner-only bucket (it holds the
+generated passwords, so it is treated as a secret store):
+- Cloud SQL PostgreSQL 17, `edition = "ENTERPRISE"` on its smallest shared-core tier,
+  `ssl_mode = ENCRYPTED_ONLY`, public IP without authorised networks (only the connector reaches
+  it); database `otoqi` and one role, its password a `random_password` with `special = false` (it
+  sits inside a URL). The data is the seed, so no backups and no deletion protection (§15).
+- Secrets `otoqi-jwt-secret` and `otoqi-database-url`, mounted in Cloud Run at pinned version numbers.
+- Runtime service account: `cloudsql.client`, and `secretAccessor` on those two secrets only.
+- Artifact Registry repository.
+- Cloud Run service `otoqi-api`: public, min 0 / max 3, 512 MiB, `cpu_idle`, `startup_cpu_boost`,
+  Cloud SQL volume. Cloud Run job `otoqi-release`: same image, account and socket. Both start on a
+  public placeholder image and ignore image changes: CI owns the image.
+- Workload Identity pool and provider restricted to the repository's and owner's immutable ids and to
+  `refs/heads/main`; a deployer account with `run.developer`, `artifactregistry.writer`,
+  `iam.serviceAccountUser` on the runtime account.
+
+The workflow: `permissions: contents: read` at the top, `id-token: write` on the deploy job only;
+the deploy job in a `concurrency` group without cancellation, so stacked pull requests merged one
+after another deploy in order (an older migration never lands after a newer one).
+
+Docker: multi-stage on a pinned `node:24-slim` version tag, `npm ci`, `prisma generate`, build,
+prune dev dependencies, run as `node`, exec-form `CMD ["node", "dist/main.js"]` so SIGTERM reaches
+Node, built for `linux/amd64`.
+
+Netlify (`netlify.toml`): `base = "web"`, `NODE_VERSION = 24`, build command
+`npm run typecheck && npm test && npm run build`, deploy previews off, the proxy `/api/*` →
+`https://<cloud-run-url>/api/:splat` (a public URL written as is: Netlify does not expand variables
+in redirects), security headers and the CSP (`default-src 'self'; connect-src 'self';
+frame-ancestors 'none'; base-uri 'none'; form-action 'self'`). Checked once on the deployed site
+with both accounts.
+
+Demo day: `min_instances = 1`, back to 0 after. Teardown: `terraform destroy`.
+
+## 10. Documentation
+
+`README.md`, short sections, exact commands to copy:
+1. **What it is**: first line, the API base URL `https://…/api/v1` and the web URL; the two test
+   accounts, with one note: a browser profile holds one signed-in user, so use a private window for
+   the second account.
+2. **Quick start**: Docker, `docker compose up --build`, the URL to open (Chrome or Firefox locally).
+3. **Development**: `nvm use`, `cp api/.env.example api/.env`, `docker compose up -d db release`,
+   `npm ci && npm run start:dev` in `api/`, `npm ci && npm run dev` in `web/`.
+4. **API**: the endpoint table, a `curl` per endpoint (login, list with filters, admin update,
+   refresh with a cookie jar), the error body, the permission matrix.
+5. **Tests**: one command per level.
+6. **Deploy**: first time (GCP project, state bucket, `terraform apply`, Netlify link), then every
+   time (push to `main`), rollback (`gcloud run services update-traffic` to the previous revision),
+   teardown.
+7. **Architecture and decisions**: the diagram, the trees' intent, the decisions of §13 condensed.
+8. **Out of scope**: §15 as is.
+9. **How AI was used**: what was delegated, reviewed, decided by hand.
+
+```dotenv
+# api/.env.example
+DATABASE_URL=postgres://otoqi:otoqi@127.0.0.1:5434/otoqi
+JWT_SECRET=replace-with-32-random-bytes-in-base64
+PORT=3000
+```
+
+`infra/terraform.tfvars.example` holds the project, region and GitHub repository.
+
+## 11. Delivery blocks
+
+- Block 0 is the one commit pushed straight to `main`: the empty repository needs a base for pull
+  requests. Every later block is a branch (`feat/<nn>-<name>`) and a pull request.
+- Each block is implemented by a fresh agent that receives this design, the rules of §2 and its
+  block's tasks from the plan; it works test-first, commits per §2, and runs the definition of done
+  before pushing and opening the pull request.
+- The controller checks the pull request (CI green, nothing outside the block) before handing it
+  over. The candidate reviews and merges with "Rebase and merge"; requested changes go back to an
+  agent on the same branch. A block that depends on an unmerged one is stacked on its branch and
+  rebased on `main` after the merge.
+- CI starts in block 1; every block adds its own checks to `ci.yml`.
+
+| # | Block | Delivers |
+|---|---|---|
+| 0 | Repository | `git init`, origin, ignore files, `.nvmrc`, `.editorconfig`, `.prettierrc`, README skeleton; pushed to `main` |
+| 1 | API skeleton | Nest scaffold, `configureApp`, config validation, `ERROR_MESSAGES`, error filter, Dockerfile, `ci.yml` (lint, typecheck, tests) |
+| 2 | Database | Prisma schema, first migration, `DatabaseModule`, compose `db` + `release` |
+| 3 | Seed | users and transports seed, CSV checks, idempotence, tests |
+| 4 | Authorization | `Permission`, the matrix, `@Public`, `@RequirePermission`, `PermissionsGuard`, tests |
+| 5 | Authentication | login (argon2id, throttle), sessions (rotation, reuse, revocation), `AuthGuard`, refresh, logout, cookie, tests |
+| 6 | Transports API | list with filters, status update, the contract e2e suite |
+| 7 | Web skeleton | Vite, tokens, fonts, `shared/ui`, `shared/api`, Vitest + MSW, proxy, web checks in CI |
+| 8 | Web auth | session store, refresh, `authorizedFetch`, `useCan`, boot restore, login page, tests |
+| 9 | Web transports | page, filters, sortable table, badges, permission-gated select and mutation, tests |
+| 10 | Full stack locally | compose `api` + `web`, Playwright flows in CI |
+| 11 | Infrastructure | Terraform, `terraform fmt` and `validate` in CI, `netlify.toml` |
+| 12 | Delivery | the gated `deploy` job, first deploy checked with both accounts, README completed (AI usage) |
+
+## 12. Decisions taken
+
+Deploy from GitHub Actions on push to `main`, gated on the checks; one pull request per block,
+merged with "Rebase and merge"; a session lasts 12 h from login; access tokens bound to their
+session; free status transitions; English for code, docs, commits and UI; nothing shared with
+another project. The repository is private while it is built; at submission it is made public or
+the reviewers are invited.
+
+## 13. Decisions explained
+
+Each: what, why, what it beat, what it costs.
+
+**D1. Two independent apps, contract types mirrored in the web app.** They deploy separately and
+HTTP is their contract; the mirror is about 20 lines. Beat: an npm workspace with a shared package,
+which couples Docker contexts, Netlify, Jest and Vite module formats for those lines; the same
+reasoning rules out a shared auth package (another backend would verify tokens, never log users
+in). Cost: the mirror can drift; the Playwright flows catch it.
+
+**D2. A modular monolith on Nest's conventions.** Feature modules under `modules/`, cross-cutting
+pieces in `common/`, the database in its own module: the tree reads as the app's intent, and a new
+feature, guard or permission has an obvious home. Beat: a flat `src/`; hexagonal ports, DDD layers
+or CQRS (files that only forward at this size); microservices.
+
+**D3. PostgreSQL on its own Cloud SQL instance.** Durable, shared by every API instance, managed
+backups. Beat: SQLite or JSON in the container (Cloud Run disks are per instance and ephemeral: an
+update would vanish or differ between instances). Cost: billed while it exists, hence the teardown.
+
+**D4. Prisma.** One readable schema is the source of the tables, the enums and the TypeScript types;
+migrations are generated as SQL to review; the client is fully typed; Nest documents it. Beat:
+TypeORM (loosely typed queries, the `synchronize` foot-gun, entity-diff migrations to babysit);
+Kysely and Drizzle (lighter, but not tools you have used, and the demo requires owning every line).
+Cost: a `prisma generate` step.
+
+**D5. An idempotent seed in the release job.** One command, one path for compose, tests and prod;
+`ON CONFLICT DO NOTHING` never overwrites an admin's change. Beat: data inside a SQL migration (a
+second copy of the CSV); an upserting seed (reverts admin changes). Cost: if a delete endpoint ever
+exists, the seed would resurrect deleted rows and must become run-once.
+
+**D6. argon2id for passwords.** A password has little entropy, so its hash must be slow and
+memory-hard. Argon2 won the Password Hashing Competition, is specified by RFC 9106, and argon2id is
+OWASP's first choice. Beat: scrypt (built into Node, but we would hand-roll the storage format on a
+security path; `argon2` stores algorithm, parameters and salt in a standard PHC string and verifies
+in constant time); bcrypt (not memory-hard, and it ignores everything past 72 bytes); PBKDF2 (for
+FIPS contexts); a plain SHA-256 (billions of guesses per second on a GPU). The refresh secret is
+hashed with SHA-256 on purpose: 256 random bits leave nothing to guess.
+
+**D7. A JWT access token bound to a revocable session.** The brief fixes the JWT, its claims and its
+lifetime; HS256 with one secret suits one service that signs and verifies. The `sid` claim ties the
+token to its session, and one primary-key read per request checks it, so a logout, a replayed
+refresh secret or an incident revocation stops a stolen token at its next request instead of an hour
+later. The token says who you are and what you may do; the session says whether it still counts.
+Beat: a purely stateless token (a stolen copy lives up to an hour);
+a deny-list in Redis (a second datastore duplicating what the session row holds); RS256 or EdDSA
+(worth it once other services verify, through a JWKS endpoint). Cost: one indexed read per request,
+on a database every endpoint already queries; at scale, a cache of revoked sessions in front of it.
+
+**D8. The session is the refresh token's family.** The cookie is `<sid>.<secret>` (the
+selector/validator pattern), the session row holds the current secret's hash, and every refresh
+rotates it with one compare-and-set: any other secret, however old, revokes the session (RFC 9700's
+reuse detection, without a row per token). The httpOnly cookie keeps it out of JavaScript. Beat: a
+table of every issued token (the same detection, more rows and joins); a JWT refresh token (not
+revocable without a table anyway); the token in `localStorage` (one XSS steals a 12 h credential).
+Cost: a rotation response lost in transit (a reload in the few milliseconds after the commit)
+ends the session, which fails safe to the login page (§15).
+
+**D9. Authentication and authorization apart; roles in data, permissions in a code matrix.**
+Authentication establishes who you are and changes with the credential mechanism; authorization
+decides what you may do and changes with the business. Routes and the web app check permissions,
+never role names: a new role or right is one line of the matrix. Beat: role names checked in routes
+and UI (every new role edits every check); `roles`, `permissions` and `role_permissions` tables
+(only for rights edited at runtime). Cost: changing the matrix needs a deploy.
+
+**D10. Login throttle: 10 per minute per client address.** `@nestjs/throttler` with its default
+tracker; one budget bounds both guessing and argon2id's CPU. Beat: a per-email lockout (anyone could
+lock the admin out during the demo); per-account counters in a shared store (consistent across
+instances, but infrastructure a demo does not need). Cost: counters live per instance; behind
+Netlify the address is the edge's, so browser users of one edge share a budget (§15).
+
+**D11. `/api/v1` through Nest versioning.** One path from browser to container; a breaking change
+gets `v2` beside `v1`. Cost: the submitted API URL includes the prefix.
+
+**D12. Server-side filters, client-side sort, no pagination.** The contract returns the whole array;
+230 rows sort instantly. Cost: past a few thousand rows, keyset pagination and server sort, a new
+response shape, so `/api/v2/transports`.
+
+**D13. React SPA with Vite, feature folders, TanStack Query, CSS Modules.** Two screens; server state
+is the only hard state, and TanStack Query handles its caching, races and refetches. Beat: Next.js (a
+server for a static app), a router for two screens, Redux or Zustand, Tailwind, a UI kit.
+
+**D14. Tests on what runs.** Testcontainers Postgres and HTTP for the API, MSW at the network
+boundary for the web app, Playwright for the flows. Beat: a mocked ORM or execution context (tests
+the mock), snapshots, coverage targets.
+
+**D15. Cloud Run with a release job, Terraform, Netlify, one gated workflow with WIF.** Scale to
+zero, the image as the unit of deploy, migrations before traffic, infrastructure reviewable and
+destroyable, no long-lived key. Netlify builds the web app on its own, gated by its own typecheck
+and tests, so no Netlify token sits in GitHub. Beat: migrations at boot, deploys from a laptop, a
+service-account key in GitHub secrets. Cost: a cold start, hence `min_instances = 1` on demo day.
+
+## 14. Edge cases
+
+The only list; each one is tested.
+
+- **Login**: wrong password and unknown email give the same 401; a padded, mixed-case email logs in;
+  a malformed or non-JSON body gives 400 (so a cross-site form cannot log anyone in); the 11th
+  request in a minute from one address gives 429.
+- **Access**: no token, wrong scheme, expired, forged, `alg: none`, HS512 → 401; a viewer's `PATCH`
+  → 403, even with an invalid body; a route without a permission → 403.
+- **Session**: a reload keeps the session; a refresh rotates the cookie; a stale refresh secret
+  revokes the session and its access token; logout ends both; past 12 h → 401; a demotion applies at
+  the next refresh.
+- **List**: each filter and both combined; an invalid value (`?status=atrisk`) or an unknown
+  parameter → 400; no match → `200 []`.
+- **Update**: unknown id → 404; an invalid status or an extra field → 400; the row updates in the
+  list without a reload.
+- **Data**: a redeploy keeps an admin's status change.
+
+## 15. Out of scope
+
+Named on purpose; the README carries this list as is.
+
+| What | Why not now | What we would do |
+|---|---|---|
+| A grace window for a lost rotation response | a reload in the milliseconds after the commit is rare and fails safe, to the login page | a short reuse interval for a token whose successor was never used (Auth0, Okta) |
+| Instant demotion | the role travels in the JWT, as the brief specifies, and is re-read at each refresh (within the hour) | read the role with the session check |
+| Telling a failed refresh from an ended session | any failed refresh returns to the login page | a retry state for a 5xx or a network error |
+| Per-person login throttling behind the proxy | with two demo users, one budget per Netlify edge is enough | the client address from Netlify's signed proxy header, or per-account backoff in a shared store |
+| Throttle counters shared across instances | three instances at most | a Redis store for `@nestjs/throttler` |
+| An idle timeout | a 12 h session covers a shift | an idle expiry column checked at refresh |
+| Pruning ended sessions | one small row per login | a scheduled `DELETE … WHERE expires_at < now()` |
+| An admin action to revoke a user's sessions | the statement exists, the brief has no admin UI | an endpoint behind a new permission, and an index on `sessions.user_id` |
+| A DML-only database role for the API | one app on its own instance | separate migration and runtime roles |
+| Secrets kept out of Terraform state | the state bucket is locked down as a secret store | write-only arguments and ephemeral resources |
+| Database resilience | the data is the seed | a regional private-IP instance, backups with point-in-time recovery, deletion protection, connection pooling |
+| Fetch Metadata checks | no form-encoded endpoint exists, and `SameSite=Strict` with JSON-only bodies already closes CSRF | add them with the first form endpoint |
+| Revocation at scale | one primary-key read per request is cheap here | a Redis or Memorystore set of revoked session ids in front of it |
+| A base image pinned by digest | rebuilds should pick up Node's patches without a bot to move the pin | digest pins kept current by Renovate |
+| Pagination and server-side sort | 230 rows | keyset pagination in `/api/v2`, with `(status, scheduled_at, id)` and `(country, scheduled_at, id)` indexes |
+| Push updates | a 30 s refetch suits a demo | server-sent events |
+| Concurrent admin edits | the last write wins | a version column, `If-Match`, 412 |
+| Other services verifying tokens | one service | asymmetric keys and a JWKS endpoint |
+| An audit log of status changes | not in the brief | `changed_by` and `changed_at`, or an events table |
+| SSO for ops staff | two demo accounts | OIDC with OTOQI's identity provider |
