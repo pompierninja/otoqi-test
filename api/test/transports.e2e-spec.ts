@@ -21,7 +21,7 @@ import {
 } from '../src/modules/transports/transports.constants.js';
 import { createTestApp } from './app.factory.js';
 import { BRIEF_DISTRIBUTION, BRIEF_TRANSPORT_COUNT } from './dataset.constants.js';
-import { authorization, loginAs } from './helpers.js';
+import { authorization, loginAs, signInNewUser } from './helpers.js';
 import type { TransportJson } from './types/transport-json.js';
 
 const TRANSPORTS_PATH = `${API_ROOT}/${TRANSPORTS_ROUTE}`;
@@ -364,6 +364,23 @@ describe('transports', () => {
       );
     },
   );
+
+  it('refuses the status update to a demoted admin at the next request, same token', async () => {
+    const admin = await signInNewUser(app, Role.admin);
+    const [transport] = await listed();
+    const unchanged = { status: transport.status };
+    await update(admin.token, transport.id, unchanged).expect(HttpStatus.OK);
+    await prisma.user.update({ where: { id: admin.id }, data: { role: Role.viewer } });
+
+    const response = await update(admin.token, transport.id, unchanged);
+
+    expect(response.status).toBe(HttpStatus.FORBIDDEN);
+    expect(response.text).toBe(
+      JSON.stringify({
+        error: ERROR_MESSAGES.forbidden(rolesGranting(Permission.TransportsUpdateStatus)),
+      }),
+    );
+  });
 
   it("answers an unknown id with 404 and the contract's message", async () => {
     const response = await update(adminToken, UNKNOWN_TRANSPORT_ID, {

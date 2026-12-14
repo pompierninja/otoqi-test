@@ -10,14 +10,11 @@ import { isUUID } from 'class-validator';
 import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator.js';
 import { ERROR_MESSAGES } from '../../../common/errors/error-messages.js';
-import { Role } from '../../../generated/prisma/enums.js';
 import { SessionsService } from '../sessions.service.js';
-import type { AccessTokenClaims } from '../types/access-token-claims.js';
 import type { UnverifiedClaims } from '../types/unverified-claims.js';
 
 // RFC 6750: `Bearer <token>`, the scheme matched case-insensitively.
 const BEARER_CREDENTIALS = /^Bearer +(\S+)$/i;
-const ROLES: readonly unknown[] = Object.values(Role);
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -33,21 +30,25 @@ export class AuthGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<Request>();
-    const claims = this.verifyAccessToken(request);
-    if (!claims || !(await this.sessions.isLive(claims.sid))) {
+    const sessionId = this.verifiedSessionId(request);
+    // Who and which role come from the database, never the token: a demotion applies at once.
+    const user = sessionId === null ? null : await this.sessions.liveUser(sessionId);
+    if (!sessionId || !user) {
       throw new UnauthorizedException(ERROR_MESSAGES.unauthorized);
     }
-    request.user = { id: claims.user_id, sessionId: claims.sid, role: claims.role };
+    request.user = { id: user.id, sessionId, role: user.role };
     return true;
   }
 
-  private verifyAccessToken(request: Request): AccessTokenClaims | null {
+  private verifiedSessionId(request: Request): string | null {
     const token = bearerToken(request);
     if (token === undefined) {
       return null;
     }
     try {
-      return checkClaims(this.jwt.verify<UnverifiedClaims>(token));
+      const { sid } = this.jwt.verify<UnverifiedClaims>(token);
+      // A valid signature says who issued the token, not its shape; Postgres errors on a bad UUID.
+      return typeof sid === 'string' && isUUID(sid) ? sid : null;
     } catch (error) {
       // Expired, forged, malformed or signed with another algorithm: a refusal, not a failure.
       if (error instanceof JsonWebTokenError) {
@@ -61,16 +62,4 @@ export class AuthGuard implements CanActivate {
 function bearerToken(request: Request): string | undefined {
   const match = BEARER_CREDENTIALS.exec(request.headers.authorization ?? '');
   return match?.[1];
-}
-
-// A valid signature says who issued the token, not its shape: an unknown role would be a 500.
-function checkClaims({ user_id, role, sid }: UnverifiedClaims): AccessTokenClaims | null {
-  if (typeof user_id !== 'string' || !isRole(role) || typeof sid !== 'string' || !isUUID(sid)) {
-    return null;
-  }
-  return { user_id, role, sid };
-}
-
-function isRole(value: unknown): value is Role {
-  return ROLES.includes(value);
 }

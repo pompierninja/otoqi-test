@@ -44,16 +44,8 @@ const REFUSED_TOKENS: {
     headers: (claims) => authorization(signTestToken(claims, { algorithm: 'HS512' })),
   },
   {
-    name: 'an unknown role',
-    headers: (claims) => authorization(signTestToken({ ...claims, role: 'superadmin' })),
-  },
-  {
     name: 'a session id that is not a UUID',
     headers: (claims) => authorization(signTestToken({ ...claims, sid: 'session-1' })),
-  },
-  {
-    name: 'a user id that is not a string',
-    headers: (claims) => authorization(signTestToken({ ...claims, user_id: 42 })),
   },
 ];
 
@@ -116,6 +108,14 @@ describe('access', () => {
         error: ERROR_MESSAGES.forbidden(rolesGranting(Permission.TransportsUpdateStatus)),
       }),
     );
+  });
+
+  it("authorizes the session user's role, never the role a token claims", async () => {
+    const token = signTestToken({ ...claimsOf(viewerToken), role: Role.admin });
+
+    const response = await reach(AccessPath.AdminOnly, authorization(token));
+
+    expect(response.status).toBe(HttpStatus.FORBIDDEN);
   });
 
   it.each(ENDED_SESSIONS)('refuses a token whose session is $name', async ({ end }) => {
