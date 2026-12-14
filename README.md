@@ -193,7 +193,7 @@ plain SQL reviewed before it is committed.
 | API | NestJS 12, ES modules, Express 5 | modules, guards and pipes give auth, permissions and validation clear homes |
 | Data | PostgreSQL 17, Prisma 7 | one readable schema for tables, enums and types; reviewed SQL migrations |
 | Auth | JWT HS256, argon2id, rotating refresh cookie | revocable sessions without new infrastructure |
-| Web | React 19, Vite, TanStack Query, CSS Modules | two screens; server state is the only hard state |
+| Web | React 19, Vite 8, TanStack Query, CSS Modules on OTOQI's colour tokens, DM Sans, Phosphor icons | two screens; server state is the only hard state |
 | Tests | Vitest, supertest, Testcontainers, MSW, Playwright | the real app against a real Postgres, the real UI in a real browser |
 | Infra | Cloud Run, Cloud SQL, Secret Manager, Terraform, Netlify | scale to zero, migrations before traffic, infrastructure reviewable and destroyable |
 | CI/CD | GitHub Actions, Workload Identity Federation | checks on every pull request, deploys with no long-lived key |
@@ -218,6 +218,16 @@ The release step applies the migrations, then seeds the brief's two accounts (`a
 admin's status update included. The API refuses to start when a variable is missing, its secret is
 weak or the database does not answer. `docker compose down -v` stops Postgres and deletes its data. Build the API image with
 `docker build -t otoqi-api api`.
+
+With the API running, start the web app in another terminal:
+
+```bash
+cd web
+npm ci
+npm run dev                           # http://localhost:5173, /api forwarded to the API
+```
+
+Vite forwards `/api` to `http://localhost:3000`; set `API_PROXY_TARGET` to point it elsewhere.
 
 <details>
 <summary><b>Changing the schema</b></summary>
@@ -247,6 +257,17 @@ npm run test:e2e    # the application over HTTP, on a migrated Postgres in Docke
 The e2e suite starts its own Postgres with Testcontainers, so Docker must be running. CI generates
 the Prisma client, then runs the same four commands on every pull request and on every push to
 `main`.
+
+In `web/`:
+
+```bash
+npm run lint        # ESLint with typed and React hooks rules, then Prettier
+npm run typecheck   # tsc -b, the app and the Vite config
+npm test            # Vitest in jsdom, MSW standing in for the API
+npm run build       # the static bundle, in dist/
+```
+
+CI runs the same four commands in a second job.
 
 ## API
 
@@ -298,6 +319,10 @@ api/                     NestJS API
     ├── database/        Prisma service, connection URL, seed
     └── modules/         auth (who you are), authorization (what you may do), transports
 web/                     React app (blocks 7 to 9)
+└── src/
+    ├── app/             the application root
+    ├── shared/          what no feature owns: the HTTP client, the controls, the design tokens
+    └── test/            the Vitest setup and the MSW server
 infra/                   Terraform (block 11)
 docs/superpowers/        the design and the implementation plan
 ```
@@ -318,7 +343,9 @@ Built in fourteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 5 | Authentication: login, sessions, refresh, logout |
 | ✅ | 5b | API reference: OpenAPI document and Swagger UI |
 | ⏳ | 6 | Transports API: list, filters, status update |
-| ⏳ | 7 – 9 | Web app: design tokens, session, transport list |
+| ✅ | 7 | Web skeleton: OTOQI's look, controls, HTTP client |
+| ⏳ | 8 | Web auth: session, refresh, sign-in |
+| ⏳ | 9 | Web transports: list, filters, status update |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
 | ⏳ | 11 – 12 | Infrastructure and delivery |
 
