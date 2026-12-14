@@ -1,3 +1,9 @@
+x-database-environment: &database-environment
+  DATABASE_HOST: db
+  DATABASE_USER: otoqi
+  DATABASE_PASSWORD: otoqi # dev only
+  DATABASE_NAME: otoqi
+
 services:
   db:
     # Debian's glibc sorts text by en_US.utf8, as Cloud SQL does; Alpine's musl sorts it byte by byte.
@@ -22,13 +28,51 @@ services:
   release:
     build: api
     command: [npm, run, release]
-    environment:
-      DATABASE_HOST: db
-      DATABASE_USER: otoqi
-      DATABASE_PASSWORD: otoqi # dev only
-      DATABASE_NAME: otoqi
+    environment: *database-environment
     depends_on:
       db:
+        condition: service_healthy
+
+  api:
+    build: api
+    environment:
+      <<: *database-environment
+      # Dev only, never deployed: the base64 of "docker-compose-dev-only-jwt-secret".
+      JWT_SECRET: ZG9ja2VyLWNvbXBvc2UtZGV2LW9ubHktand0LXNlY3JldA==
+    ports:
+      - 127.0.0.1:3000:3000
+    healthcheck:
+      # The OpenAPI document is the API's one public GET, and the API listens only once its
+      # database answers.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/docs-json').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    depends_on:
+      release:
+        condition: service_completed_successfully
+
+  web:
+    build: web
+    environment:
+      API_PROXY_TARGET: http://api:3000
+    ports:
+      - 127.0.0.1:8080:8080
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    depends_on:
+      api:
         condition: service_healthy
 
 volumes:

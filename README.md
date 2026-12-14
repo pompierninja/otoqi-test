@@ -32,7 +32,7 @@ filter it by status and country, and, as an admin, update a transport right from
 | **API** | `https://otoqi-test.netlify.app/api/v1` |
 | **API reference** | <https://otoqi-test.netlify.app/api/docs> |
 
-Sign in with one of the brief's [two accounts](#getting-started), and use a private window for the
+Sign in with one of the brief's [two accounts](#quick-start), and use a private window for the
 second.
 
 ## At a glance
@@ -221,9 +221,31 @@ plain SQL reviewed before it is committed.
 | Infra | Cloud Run, Cloud SQL, Secret Manager, Terraform, Netlify | scale to zero, migrations before traffic, infrastructure reviewable and destroyable |
 | CI/CD | GitHub Actions, Workload Identity Federation | checks on every pull request, deploys with no long-lived key |
 
+## Quick start
+
+You need Docker.
+
+```bash
+docker compose up --build --wait      # Postgres, its migrations and seed, the API, then the web app
+```
+
+Open <http://localhost:8080> in Chrome or Firefox and sign in with one of the brief's accounts:
+
+| Email | Password | Role |
+|---|---|---|
+| `admin@otoqi.com` | `Admin2024!` | admin |
+| `viewer@otoqi.com` | `Viewer2024!` | viewer |
+
+A browser profile holds one signed-in user, so use a private window for the second account. Safari
+does not keep a `Secure` cookie on `http://localhost`, so a reload there signs you out.
+
+The API answers on <http://localhost:3000/api/v1>, its reference on
+<http://localhost:3000/api/docs>. `docker compose down -v` stops everything and deletes the data.
+
 ## Getting started
 
-You need Node 24 (`.nvmrc`), npm and Docker.
+To work on the code, run the API and the web app on your machine. You need Node 24 (`.nvmrc`), npm
+and Docker.
 
 ```bash
 nvm use
@@ -252,15 +274,8 @@ npm run dev                           # http://localhost:5173, /api forwarded to
 
 Vite forwards `/api` to `http://localhost:3000`; set `API_PROXY_TARGET` to point it elsewhere.
 
-Open <http://localhost:5173> in Chrome or Firefox and sign in with one of the brief's accounts:
-
-| Email | Password | Role |
-|---|---|---|
-| `admin@otoqi.com` | `Admin2024!` | admin |
-| `viewer@otoqi.com` | `Viewer2024!` | viewer |
-
-A browser profile holds one signed-in user, so use a private window for the second account. Safari
-does not keep a `Secure` cookie on `http://localhost`, so a reload there signs you out.
+Open <http://localhost:5173> in Chrome or Firefox and sign in with one of the brief's
+[accounts](#quick-start).
 
 Signed in, you land on the transport list, its total in the title:
 
