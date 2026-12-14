@@ -448,7 +448,9 @@ response carries `Cache-Control: no-store`.
 - The OpenAPI reference is public: Swagger UI at `/api/docs`, the document at `/api/docs-json`. It is
   generated from the code with explicit `@nestjs/swagger` decorators (`@ApiTags` per controller,
   `@ApiOperation` per route, typed success and error responses, `@ApiBearerAuth` or
-  `@ApiCookieAuth`), and an e2e test checks that every route and both security schemes are in it.
+  `@ApiCookieAuth`). An e2e test checks for drift, not for the decorators: every route the
+  controllers' constants name is in it, both security schemes are declared, the list's two headers
+  are documented, and Swagger UI and its scripts load under helmet's CSP.
 
 ### 5.6 Conveniences
 
