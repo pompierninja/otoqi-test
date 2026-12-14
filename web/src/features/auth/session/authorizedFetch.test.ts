@@ -8,7 +8,7 @@ import { AUTHORIZATION_HEADER, AuthPath, BEARER_SCHEME } from '../auth.constants
 import { Permission } from '../types/permission';
 import { Role } from '../types/role';
 import type { Session } from '../types/session';
-import { authorizedFetch } from './authorizedFetch';
+import { authorizedFetch, authorizedResponse } from './authorizedFetch';
 import { getSession, setSession } from './sessionStore';
 
 const PATH = '/resource';
@@ -16,6 +16,8 @@ const RESOURCE_URL = `${API_BASE}${PATH}`;
 const REFRESH_URL = `${API_BASE}${AuthPath.Refresh}`;
 const LOGIN_URL = `${API_BASE}${AuthPath.Login}`;
 const RESOURCE = { id: 'TRP-001' };
+const COUNT_HEADER = 'X-Total-Count';
+const COUNT = '230';
 const EMAIL = 'admin@otoqi.com';
 const WRONG_PASSWORD = 'wrong-password';
 const STALE_SESSION: Session = {
@@ -32,7 +34,7 @@ function unauthorized() {
 function acceptingOnly(token: string) {
   return vi.fn(({ request }: { request: Request }) =>
     request.headers.get(AUTHORIZATION_HEADER) === `${BEARER_SCHEME} ${token}`
-      ? HttpResponse.json(RESOURCE)
+      ? HttpResponse.json(RESOURCE, { headers: { [COUNT_HEADER]: COUNT } })
       : unauthorized(),
   );
 }
@@ -49,6 +51,19 @@ describe('authorizedFetch', () => {
     expect(refresh).toHaveBeenCalledOnce();
     expect(resource).toHaveBeenCalledTimes(2);
     expect(getSession()).toEqual(FRESH_SESSION);
+  });
+
+  it('returns the headers of the response it retried', async () => {
+    setSession(STALE_SESSION);
+    server.use(
+      mockHttp.get(RESOURCE_URL, acceptingOnly(FRESH_SESSION.token)),
+      mockHttp.post(REFRESH_URL, () => HttpResponse.json(FRESH_SESSION)),
+    );
+
+    const { body, headers } = await authorizedResponse(PATH);
+
+    expect(body).toEqual(RESOURCE);
+    expect(headers.get(COUNT_HEADER)).toBe(COUNT);
   });
 
   it('refreshes once for two concurrent 401s', async () => {
