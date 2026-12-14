@@ -22,18 +22,14 @@ before its block; this plan only adds the decisions the design leaves open.
 - Every rule of the design's §2 applies to every task: ponytail, structure, clean code, no magic
   string or number, comments only for a why, no hacks, tests, tooling, Git and pull requests,
   definition of done.
-- Repository root: `/Users/macbook/Documents/PRIVATE/mobile-app-analysis/otoqi-interview`, its own
-  `.git`, origin `https://github.com/pompierninja/otoqi-test.git`. Run every git command there, never
-  in the enclosing repository.
+- Repository: its own `.git`, origin `https://github.com/pompierninja/otoqi-test.git`; every git
+  command runs at its root.
 - Node 24 (`.nvmrc`), npm, `npm ci` in CI. Latest stable versions at install time, exact versions in
   the lockfile.
 - English everywhere: code, docs, commits, PRs, UI copy.
 - The README's Roadmap table shows each block's state: a block's pull request flips its own row to ✅.
-- Commit trailers on every commit, exactly:
-  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and
-  `Claude-Session: https://claude.ai/code/session_01SbqXGFyyAaNV3v5Ya4Y8uf`.
-- PR body ends with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)` then a blank
-  line then `https://claude.ai/code/session_01SbqXGFyyAaNV3v5Ya4Y8uf`.
+- Every commit and pull request carries the Claude Code attribution trailers (`Co-Authored-By`, and
+  the working session's link), so the history shows which work an agent did.
 - The contract's strings, verbatim: `Invalid credentials`, `Unauthorized`,
   `Forbidden — admin role required` (U+2014, produced by `ERROR_MESSAGES.forbidden(['admin'])`),
   `Transport not found`.
@@ -118,8 +114,7 @@ The controller (the main session) runs blocks in order. For each block:
 
 **Files:** Create `.gitignore`, `.nvmrc`, `.editorconfig`, `.prettierrc`, `README.md`.
 
-- [ ] **Step 1:** `git init -b main`, `git remote add origin https://github.com/pompierninja/otoqi-test.git`;
-  add `otoqi-interview/` to the enclosing repository's `.git/info/exclude`.
+- [ ] **Step 1:** `git init -b main`, `git remote add origin https://github.com/pompierninja/otoqi-test.git`.
 - [ ] **Step 2:** `.gitignore`: `node_modules/`, `dist/`, `coverage/`, `.env`, `*.tsbuildinfo`,
   `playwright-report/`, `test-results/`, `.terraform/`, `*.tfstate*`, `*.tfvars` (not
   `*.tfvars.example`), `.DS_Store`, `/docs/` (working documents and the brief stay local).
