@@ -1,0 +1,44 @@
+import type { Prisma } from '../generated/prisma/client.js';
+import type { Country, TransportStatus } from '../generated/prisma/enums.js';
+
+const LINE_BREAK = /\r?\n/;
+const FIELD_SEPARATOR = ';';
+const FIELDS_PER_LINE = 8;
+const FIRST_ROW_LINE_NUMBER = 2;
+
+export function parseTransportsCsv(csv: string): Prisma.TransportCreateManyInput[] {
+  const [, ...rows] = csv.split(LINE_BREAK);
+  return rows.flatMap((row, index) =>
+    row === '' ? [] : [parseTransport(row, index + FIRST_ROW_LINE_NUMBER)],
+  );
+}
+
+function parseTransport(row: string, lineNumber: number): Prisma.TransportCreateManyInput {
+  const fields = row.split(FIELD_SEPARATOR);
+  if (fields.length !== FIELDS_PER_LINE) {
+    throw new Error(
+      `Transports CSV line ${lineNumber} has ${fields.length} fields, expected ${FIELDS_PER_LINE}`,
+    );
+  }
+  const [
+    id,
+    vehicle_plate,
+    from_location,
+    to_location,
+    driver_name,
+    status,
+    scheduled_at,
+    country,
+  ] = fields;
+  // The columns are Postgres enums: a value outside the set fails the insert.
+  return {
+    id,
+    vehicle_plate,
+    from_location,
+    to_location,
+    driver_name,
+    status: status as TransportStatus,
+    scheduled_at: new Date(scheduled_at),
+    country: country as Country,
+  };
+}
