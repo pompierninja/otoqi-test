@@ -13,11 +13,11 @@ import styles from './LoginPage.module.css';
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const login = useLogin();
+  const { mutate: logIn, isPending, error } = useLogin();
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
-    login.mutate({ email, password });
+    logIn({ email, password });
   }
 
   return (
@@ -48,10 +48,10 @@ export function LoginPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <Button type="submit" variant={ButtonVariant.Primary} disabled={login.isPending}>
-            {login.isPending ? LOGIN_COPY.submitting : LOGIN_COPY.submit}
+          <Button type="submit" variant={ButtonVariant.Primary} disabled={isPending}>
+            {isPending ? LOGIN_COPY.submitting : LOGIN_COPY.submit}
           </Button>
-          {login.error && <ErrorMessage>{loginErrorMessage(login.error)}</ErrorMessage>}
+          {error && <ErrorMessage>{loginErrorMessage(error)}</ErrorMessage>}
         </form>
       </div>
     </main>
