@@ -9,6 +9,7 @@ import { COLUMN_LABEL } from '../transports.copy';
 import type { SortKey } from '../types/sortKey';
 import { SortOrder } from '../types/sortOrder';
 import type { TransportTableProps } from '../types/transportTableProps';
+import { CountryFlag } from './CountryFlag';
 import { StatusBadge } from './StatusBadge';
 import { StatusSelect } from './StatusSelect';
 import styles from './TransportTable.module.css';
@@ -92,7 +93,12 @@ export function TransportTable({ transports, stale, sort, onSortChange }: Transp
                       {scheduled.date} <span className={styles.time}>{scheduled.time}</span>
                     </time>
                   </td>
-                  <td>{countryName(transport.country)}</td>
+                  <td>
+                    <span className={styles.marked}>
+                      <CountryFlag country={transport.country} />
+                      {countryName(transport.country)}
+                    </span>
+                  </td>
                 </tr>
               );
             })}
