@@ -271,7 +271,7 @@ CI runs the same four commands in a second job.
 
 ## API
 
-Base URL: `/api/v1`. The transport `curl` examples arrive with the endpoints (block 6).
+Base URL: `/api/v1`.
 
 API reference: Swagger UI at <http://localhost:3000/api/docs> on the local API, built from the code,
 and its OpenAPI document at `/api/docs-json`. The public URL comes with block 12.
@@ -281,18 +281,42 @@ and its OpenAPI document at `/api/docs-json`. The public URL comes with block 12
 | `POST` | `/auth/login` | public | `200` token, role, expiry, permissions + cookie | `400` `401` `429` |
 | `POST` | `/auth/refresh` | refresh cookie | `200` new token + rotated cookie | `401` |
 | `POST` | `/auth/logout` | refresh cookie | `204` | |
-| `GET` | `/transports?status=&country=` | `transports:read` | `200` the transports, filters combinable | `400` `401` |
+| `GET` | `/transports?status=&country=` | `transports:read` | `200` the transports, filters combinable | `400` `401` `403` |
 | `PATCH` | `/transports/:id` | `transports:update-status` | `200` the updated transport | `400` `401` `403` `404` |
 
+A transport has the dataset's eight fields, and the list comes ordered by `scheduled_at`, then `id`.
+`status` is one of `Start`, `inGoing`, `Finish`, `atRisk`; `country` one of `FR`, `DE`, `IT`, `ES`.
+
+```json
+{
+  "id": "TRP-001",
+  "vehicle_plate": "VX-658-CS",
+  "from_location": "Bilbao Casco Viejo",
+  "to_location": "Getxo",
+  "driver_name": "Carlos García",
+  "status": "Start",
+  "scheduled_at": "2025-05-18T08:00:00.000Z",
+  "country": "ES"
+}
+```
+
 Against the local API, a cookie jar keeps the refresh token as a browser would: `-c` stores what
-the API sets, `-b` sends it back.
+the API sets, `-b` sends it back. `jq` keeps the access token from the login's body, and the
+transport calls send it as `Authorization: Bearer <token>`.
 
 ```bash
 API=http://localhost:3000/api/v1
 
-# Log in: the access token in the body, the refresh cookie in the jar
-curl -c cookies.txt -H 'Content-Type: application/json' \
-  -d '{"email":"admin@otoqi.com","password":"Admin2024!"}' "$API/auth/login"
+# Log in: the refresh cookie in the jar, the access token in $TOKEN
+TOKEN=$(curl -s -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"email":"admin@otoqi.com","password":"Admin2024!"}' "$API/auth/login" | jq -r .token)
+
+# List the transports at risk in France; each filter is optional
+curl -H "Authorization: Bearer $TOKEN" "$API/transports?status=atRisk&country=FR"
+
+# Update a transport's status, as the admin: 200 and the updated transport
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"status":"Finish"}' "$API/transports/TRP-001"
 
 # Refresh: the jar sends the cookie and stores the rotated one
 curl -b cookies.txt -c cookies.txt -X POST "$API/auth/refresh"
@@ -301,9 +325,10 @@ curl -b cookies.txt -c cookies.txt -X POST "$API/auth/refresh"
 curl -b cookies.txt -c cookies.txt -X POST -w '%{http_code}\n' "$API/auth/logout"
 ```
 
-Every other call sends the token as `Authorization: Bearer <token>`. The cookie is `Secure`, so curl
-keeps it over plain HTTP on `localhost` only. Send a refresh cookie that was already rotated and
-the session ends: its access token stops working too.
+Logged in as the viewer, the same update answers `403 {"error":"Forbidden — admin role required"}`;
+an unknown id answers `404 {"error":"Transport not found"}`. The cookie is `Secure`, so curl keeps
+it over plain HTTP on `localhost` only. Send a refresh cookie that was already rotated and the
+session ends: its access token stops working too.
 
 ## Project structure
 
@@ -342,7 +367,7 @@ Built in fourteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 4 | Authorization: permission matrix, deny by default |
 | ✅ | 5 | Authentication: login, sessions, refresh, logout |
 | ✅ | 5b | API reference: OpenAPI document and Swagger UI |
-| ⏳ | 6 | Transports API: list, filters, status update |
+| ✅ | 6 | Transports API: list, filters, status update |
 | ✅ | 7 | Web skeleton: OTOQI's look, controls, HTTP client |
 | ⏳ | 8 | Web auth: session, refresh, sign-in |
 | ⏳ | 9 | Web transports: list, filters, status update |
