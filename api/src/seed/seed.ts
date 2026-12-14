@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { hash } from 'argon2';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
-import type { Country, TransportStatus } from '../generated/prisma/enums.js';
+import { Country, TransportStatus } from '../generated/prisma/enums.js';
 import { ARGON2_OPTIONS } from '../modules/auth/auth.constants.js';
 import { DEMO_USERS } from './demo-users.js';
 
@@ -49,15 +49,27 @@ function parseTransport(row: string, lineNumber: number): Prisma.TransportCreate
     scheduled_at,
     country,
   ] = fields;
-  // The columns are Postgres enums: a value outside the set fails the insert.
   return {
     id,
     vehicle_plate,
     from_location,
     to_location,
     driver_name,
-    status: status as TransportStatus,
+    status: enumValue(TransportStatus, status, 'status', lineNumber),
     scheduled_at: new Date(scheduled_at),
-    country: country as Country,
+    country: enumValue(Country, country, 'country', lineNumber),
   };
+}
+
+function enumValue<Value extends string>(
+  values: Record<string, Value>,
+  value: string,
+  field: keyof Prisma.TransportCreateManyInput,
+  lineNumber: number,
+): Value {
+  const known = Object.values(values).find((candidate) => candidate === value);
+  if (known === undefined) {
+    throw new Error(`Transports CSV line ${lineNumber}: unknown ${field} '${value}'`);
+  }
+  return known;
 }
