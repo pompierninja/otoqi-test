@@ -250,7 +250,7 @@ the Prisma client, then runs the same four commands on every pull request and on
 
 ## API
 
-Base URL: `/api/v1`. `curl` examples arrive with the endpoints (blocks 5 and 6).
+Base URL: `/api/v1`. The transport `curl` examples arrive with the endpoints (block 6).
 
 | Method | Path | Access | Success | Errors |
 |---|---|---|---|---|
@@ -259,6 +259,27 @@ Base URL: `/api/v1`. `curl` examples arrive with the endpoints (blocks 5 and 6).
 | `POST` | `/auth/logout` | refresh cookie | `204` | |
 | `GET` | `/transports?status=&country=` | `transports:read` | `200` the transports, filters combinable | `400` `401` |
 | `PATCH` | `/transports/:id` | `transports:update-status` | `200` the updated transport | `400` `401` `403` `404` |
+
+Against the local API, a cookie jar keeps the refresh token as a browser would: `-c` stores what
+the API sets, `-b` sends it back.
+
+```bash
+API=http://localhost:3000/api/v1
+
+# Log in: the access token in the body, the refresh cookie in the jar
+curl -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"email":"admin@otoqi.com","password":"Admin2024!"}' "$API/auth/login"
+
+# Refresh: the jar sends the cookie and stores the rotated one
+curl -b cookies.txt -c cookies.txt -X POST "$API/auth/refresh"
+
+# Log out: 204, the session ends and the jar drops the cookie
+curl -b cookies.txt -c cookies.txt -X POST -w '%{http_code}\n' "$API/auth/logout"
+```
+
+Every other call sends the token as `Authorization: Bearer <token>`. The cookie is `Secure`, so curl
+keeps it over plain HTTP on `localhost` only. Send a refresh cookie that was already rotated and
+the session ends: its access token stops working too.
 
 ## Project structure
 
@@ -291,7 +312,7 @@ Built in thirteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 2 | Database: Prisma schema, migrations, Testcontainers |
 | ✅ | 3 | Seed: the demo accounts and the 230 transports |
 | ✅ | 4 | Authorization: permission matrix, deny by default |
-| ⏳ | 5 | Authentication: login, sessions, refresh, logout |
+| ✅ | 5 | Authentication: login, sessions, refresh, logout |
 | ⏳ | 6 | Transports API: list, filters, status update |
 | ⏳ | 7 – 9 | Web app: design tokens, session, transport list |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
