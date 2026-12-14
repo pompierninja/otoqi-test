@@ -1,4 +1,41 @@
+import type { SortKey } from './types/sortKey';
+import { TransportStatus } from './types/transportStatus';
+
+export const TRANSPORTS_COPY = {
+  title: 'Transports',
+  statusFilter: 'Status',
+  countryFilter: 'Country',
+  all: 'All',
+  reset: 'Reset',
+  loading: 'Loading transports…',
+  empty: 'No transports match these filters.',
+  loadError: 'The transports could not be loaded.',
+  retry: 'Retry',
+  statusOf: (id: string) => `Status of ${id}`,
+} as const;
+
+export const COLUMN_LABEL: Record<SortKey, string> = {
+  id: 'Transport ID',
+  vehicle_plate: 'Vehicle plate',
+  from_location: 'Departure',
+  to_location: 'Destination',
+  driver_name: 'Driver',
+  status: 'Status',
+  scheduled_at: 'Scheduled',
+  country: 'Country',
+};
+
+export const STATUS_LABEL: Record<TransportStatus, string> = {
+  [TransportStatus.Start]: 'Start',
+  [TransportStatus.InGoing]: 'In going',
+  [TransportStatus.Finish]: 'Finish',
+  [TransportStatus.AtRisk]: 'At risk',
+};
+
 export const PAGINATION_COPY = {
+  label: 'Pages',
+  previous: 'Previous',
+  next: 'Next',
   range: (first: number, last: number, total: number) => `${first}–${last} of ${total}`,
 } as const;
 

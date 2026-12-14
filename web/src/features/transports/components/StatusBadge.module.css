@@ -1,0 +1,30 @@
+.badge {
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--button-radius);
+  background: var(--tone-tint);
+  color: var(--tone-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* Toned text on a faint tint of its tone; a tone too light for text is darkened to clear 4.5:1. */
+.badge[data-tone='neutral'] {
+  --tone-ink: var(--grey-700);
+  --tone-tint: var(--grey-100);
+}
+
+.badge[data-tone='info'] {
+  --tone-ink: color-mix(in srgb, var(--blue-500), var(--grey-900) 45%);
+  --tone-tint: color-mix(in srgb, var(--blue-500) 15%, var(--white));
+}
+
+.badge[data-tone='success'] {
+  --tone-ink: color-mix(in srgb, var(--green-500), var(--grey-900) 30%);
+  --tone-tint: var(--green-50);
+}
+
+.badge[data-tone='danger'] {
+  --tone-ink: var(--red-700);
+  --tone-tint: var(--red-100);
+}

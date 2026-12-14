@@ -1,3 +1,10 @@
+/* The viewport's height, so the list scrolls inside its card and its header stays in view. */
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
 .topBar {
   display: flex;
   align-items: center;

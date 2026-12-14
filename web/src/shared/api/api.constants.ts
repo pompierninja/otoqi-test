@@ -1,4 +1,6 @@
 export const API_BASE = '/api/v1';
+// TanStack Query's own default.
+export const MAX_QUERY_RETRIES = 3;
 
 export const CONTENT_TYPE_HEADER = 'Content-Type';
 export const JSON_MEDIA_TYPE = 'application/json';

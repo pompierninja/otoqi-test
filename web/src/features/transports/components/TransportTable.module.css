@@ -1,0 +1,72 @@
+/* Scrolls both ways inside its card, so the header stays in view above the rows. */
+.card {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: var(--border-width) solid var(--grey-100);
+  border-radius: var(--card-radius);
+  background: var(--white);
+}
+
+/* Separate borders: collapsed ones would scroll away from the sticky header. */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-4);
+  border-block-end: var(--border-width) solid var(--grey-100);
+  text-align: start;
+}
+
+.table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--grey-section);
+  color: var(--grey-700);
+  font-weight: var(--weight-medium);
+}
+
+.table tbody th {
+  font-weight: var(--weight-medium);
+}
+
+.table tbody tr:last-child > * {
+  border-block-end: none;
+}
+
+.table tbody tr:hover {
+  background: var(--grey-section);
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover {
+  color: var(--grey-900);
+}
+
+.sortIcon {
+  color: var(--grey-400);
+}
+
+[aria-sort] > .sortButton,
+[aria-sort] .sortIcon {
+  color: var(--grey-900);
+}

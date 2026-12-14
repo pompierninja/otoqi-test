@@ -1,28 +1,24 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http as mockHttp } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthPath } from '../features/auth/auth.constants';
 import { AUTH_ERRORS, LOGIN_COPY, LOGOUT_COPY, ROLE_LABEL } from '../features/auth/auth.copy';
-import { Permission } from '../features/auth/types/permission';
 import { Role } from '../features/auth/types/role';
-import type { Session } from '../features/auth/types/session';
+import { TOTAL_COUNT_HEADER, TRANSPORTS_PATH } from '../features/transports/transports.constants';
 import { API_BASE, HttpStatus } from '../shared/api/api.constants';
 import { emptyResponse } from '../test/emptyResponse';
 import { renderWithProviders } from '../test/renderWithProviders';
 import { server } from '../test/server';
+import { ADMIN_SESSION } from '../test/sessions';
 import { App } from './App';
 
 const LOGIN_URL = `${API_BASE}${AuthPath.Login}`;
 const REFRESH_URL = `${API_BASE}${AuthPath.Refresh}`;
 const LOGOUT_URL = `${API_BASE}${AuthPath.Logout}`;
+const TRANSPORTS_URL = `${API_BASE}${TRANSPORTS_PATH}`;
 const CREDENTIALS = { email: 'admin@otoqi.com', password: 'Admin2024!' };
 const PREVIOUS_USER_QUERY_KEY = ['previous-user-data'];
-const ADMIN_SESSION: Session = {
-  token: 'access-token',
-  role: Role.Admin,
-  permissions: [Permission.TransportsRead, Permission.TransportsUpdateStatus],
-};
 
 // As main.tsx renders it: StrictMode runs the boot effect twice.
 function renderApp() {
@@ -36,6 +32,15 @@ function restoreAdminSession() {
 }
 
 describe('App', () => {
+  // The shell lists the transports; these tests are about the session, so the list is empty.
+  beforeEach(() => {
+    server.use(
+      mockHttp.get(TRANSPORTS_URL, () =>
+        HttpResponse.json([], { headers: { [TOTAL_COUNT_HEADER]: String(0) } }),
+      ),
+    );
+  });
+
   it('signs in and shows the shell', async () => {
     // The login waits for the test's go, so the button can be seen while it is pending.
     let answerLogin = (): void => undefined;

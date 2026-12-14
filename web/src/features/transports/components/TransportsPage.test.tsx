@@ -1,0 +1,441 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http as mockHttp } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { API_BASE, HttpStatus } from '../../../shared/api/api.constants';
+import { emptyResponse } from '../../../test/emptyResponse';
+import { renderWithProviders } from '../../../test/renderWithProviders';
+import { server } from '../../../test/server';
+import { ADMIN_SESSION, VIEWER_SESSION } from '../../../test/sessions';
+import { countryName } from '../helpers/countryName';
+import { formatScheduledAt } from '../helpers/formatScheduledAt';
+import {
+  ARIA_SORT,
+  CURSOR_PARAM,
+  DEFAULT_SORT,
+  LINK_HEADER,
+  PAGE_SIZE,
+  TOTAL_COUNT_HEADER,
+  TRANSPORTS_PATH,
+} from '../transports.constants';
+import {
+  COLUMN_LABEL,
+  PAGINATION_COPY,
+  STATUS_LABEL,
+  STATUS_UPDATE_ERRORS,
+  TRANSPORTS_COPY,
+} from '../transports.copy';
+import { Country } from '../types/country';
+import { SortOrder } from '../types/sortOrder';
+import type { Transport } from '../types/transport';
+import type { TransportQuery } from '../types/transportQuery';
+import { TransportStatus } from '../types/transportStatus';
+import { TransportsPage } from './TransportsPage';
+
+const TRANSPORTS_URL = `${API_BASE}${TRANSPORTS_PATH}`;
+const TRANSPORT_URL = `${TRANSPORTS_URL}/:id`;
+const NOT_FOUND_MESSAGE = 'Transport not found';
+const FIRST_PAGE_QUERY = {
+  sort: DEFAULT_SORT.key,
+  order: DEFAULT_SORT.order,
+  limit: String(PAGE_SIZE),
+};
+
+const TRANSPORTS: Transport[] = [
+  {
+    id: 'TRP-004',
+    vehicle_plate: 'LT-370-ZB',
+    from_location: 'Lyon Part-Dieu',
+    to_location: 'Villeurbanne',
+    driver_name: 'Emma Durand',
+    status: TransportStatus.Start,
+    scheduled_at: '2025-05-13T13:00:00.000Z',
+    country: Country.FR,
+  },
+  {
+    id: 'TRP-001',
+    vehicle_plate: 'VX-658-CS',
+    from_location: 'Bilbao Casco Viejo',
+    to_location: 'Getxo',
+    driver_name: 'Carlos García',
+    status: TransportStatus.Start,
+    scheduled_at: '2025-05-18T08:00:00.000Z',
+    country: Country.ES,
+  },
+  {
+    id: 'TRP-005',
+    vehicle_plate: 'RJ-949-UT',
+    from_location: 'Barcelona Eixample',
+    to_location: 'Hospitalet',
+    driver_name: 'Javier Torres',
+    status: TransportStatus.AtRisk,
+    scheduled_at: '2025-06-18T08:00:00.000Z',
+    country: Country.ES,
+  },
+];
+const [FIRST] = TRANSPORTS;
+// Two full pages and a short third one.
+const LAST_PAGE_ROWS = 20;
+const MANY_TRANSPORTS = Array.from({ length: 2 * PAGE_SIZE + LAST_PAGE_ROWS }, (_, index) => ({
+  ...FIRST,
+  id: `TRP-${index}`,
+}));
+
+// Answers as the API does: filters narrow the list, a page holds `limit` rows after its cursor
+// (an offset here, opaque to the app), and a Link header leads to the next page. It reads the rows
+// at each request, so a test can change them; it ignores the sort, which the app must not redo.
+function serveTransports(transports: readonly Transport[]): Record<string, string>[] {
+  const sentQueries: Record<string, string>[] = [];
+  server.use(
+    mockHttp.get(TRANSPORTS_URL, ({ request }) => {
+      const url = new URL(request.url);
+      const params = Object.fromEntries(url.searchParams);
+      sentQueries.push(params);
+      const query: Partial<Record<keyof TransportQuery, string>> = params;
+      const matching = transports.filter(
+        ({ status, country }) => matches(query.status, status) && matches(query.country, country),
+      );
+      const start = Number(query.cursor ?? 0);
+      const end = start + Number(query.limit);
+      const headers = new Headers({ [TOTAL_COUNT_HEADER]: String(matching.length) });
+      if (end < matching.length) {
+        url.searchParams.set(CURSOR_PARAM, String(end));
+        headers.set(LINK_HEADER, `<${url.pathname}${url.search}>; rel="next"`);
+      }
+      return HttpResponse.json(matching.slice(start, end), { headers });
+    }),
+  );
+  return sentQueries;
+}
+
+// A filter left out matches every row.
+function matches(filter: string | undefined, value: string): boolean {
+  return filter === undefined || filter === value;
+}
+
+function rowOf(id: string): HTMLElement {
+  return screen.getByRole('row', { name: (name) => name.startsWith(`${id} `) });
+}
+
+function rowIds(): (string | null)[] {
+  return screen.getAllByRole('rowheader').map((cell) => cell.textContent);
+}
+
+function titleWithTotal(total: number): string {
+  return `${TRANSPORTS_COPY.title} ${total}`;
+}
+
+function range(first: number, last: number): string {
+  return PAGINATION_COPY.range(first, last, MANY_TRANSPORTS.length);
+}
+
+describe('TransportsPage', () => {
+  it("shows the brief's columns", async () => {
+    serveTransports(TRANSPORTS);
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+
+    await screen.findByRole('rowheader', { name: FIRST.id });
+
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      COLUMN_LABEL.id,
+      COLUMN_LABEL.vehicle_plate,
+      COLUMN_LABEL.from_location,
+      COLUMN_LABEL.to_location,
+      COLUMN_LABEL.driver_name,
+      COLUMN_LABEL.status,
+      COLUMN_LABEL.scheduled_at,
+      COLUMN_LABEL.country,
+    ]);
+    expect(
+      within(rowOf(FIRST.id))
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      FIRST.vehicle_plate,
+      FIRST.from_location,
+      FIRST.to_location,
+      FIRST.driver_name,
+      STATUS_LABEL[FIRST.status],
+      formatScheduledAt(FIRST.scheduled_at),
+      countryName(FIRST.country),
+    ]);
+    expect(rowIds()).toEqual(TRANSPORTS.map(({ id }) => id));
+  });
+
+  it('sends the chosen filters and leaves "All" out', async () => {
+    const sentQueries = serveTransports(TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    const statusFilter = screen.getByRole('combobox', { name: TRANSPORTS_COPY.statusFilter });
+    const countryFilter = screen.getByRole('combobox', { name: TRANSPORTS_COPY.countryFilter });
+    const reset = screen.getByRole('button', { name: TRANSPORTS_COPY.reset });
+
+    expect(await screen.findByRole('heading', { name: titleWithTotal(3) })).toBeVisible();
+    expect(reset).toBeDisabled();
+
+    await user.selectOptions(statusFilter, STATUS_LABEL[TransportStatus.AtRisk]);
+    expect(await screen.findByRole('heading', { name: titleWithTotal(1) })).toBeVisible();
+
+    await user.selectOptions(countryFilter, countryName(Country.ES));
+    await user.selectOptions(statusFilter, TRANSPORTS_COPY.all);
+    expect(await screen.findByRole('heading', { name: titleWithTotal(2) })).toBeVisible();
+
+    await user.click(reset);
+    expect(await screen.findByRole('heading', { name: titleWithTotal(3) })).toBeVisible();
+    expect(countryFilter).toHaveValue('');
+    expect(reset).toBeDisabled();
+    await waitFor(() =>
+      expect(sentQueries).toEqual([
+        FIRST_PAGE_QUERY,
+        { ...FIRST_PAGE_QUERY, status: TransportStatus.AtRisk },
+        { ...FIRST_PAGE_QUERY, status: TransportStatus.AtRisk, country: Country.ES },
+        { ...FIRST_PAGE_QUERY, country: Country.ES },
+        FIRST_PAGE_QUERY,
+      ]),
+    );
+  });
+
+  it("sends the clicked column's sort and order, and marks it with aria-sort", async () => {
+    const sentQueries = serveTransports(TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    await screen.findByRole('rowheader', { name: FIRST.id });
+    const scheduled = screen.getByRole('columnheader', { name: COLUMN_LABEL.scheduled_at });
+    const driver = screen.getByRole('columnheader', { name: COLUMN_LABEL.driver_name });
+
+    expect(scheduled).toHaveAttribute('aria-sort', ARIA_SORT[SortOrder.Ascending]);
+    expect(driver).not.toHaveAttribute('aria-sort');
+
+    await user.click(within(driver).getByRole('button'));
+    expect(driver).toHaveAttribute('aria-sort', ARIA_SORT[SortOrder.Ascending]);
+    expect(scheduled).not.toHaveAttribute('aria-sort');
+
+    await user.click(within(driver).getByRole('button'));
+    expect(driver).toHaveAttribute('aria-sort', ARIA_SORT[SortOrder.Descending]);
+    await waitFor(() =>
+      expect(sentQueries).toEqual([
+        FIRST_PAGE_QUERY,
+        { ...FIRST_PAGE_QUERY, sort: 'driver_name', order: SortOrder.Ascending },
+        { ...FIRST_PAGE_QUERY, sort: 'driver_name', order: SortOrder.Descending },
+      ]),
+    );
+    expect(rowIds()).toEqual(TRANSPORTS.map(({ id }) => id));
+  });
+
+  it("pages forward with the Link's cursor and back to the page before", async () => {
+    const sentQueries = serveTransports(MANY_TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    const next = await screen.findByRole('button', { name: PAGINATION_COPY.next });
+    const previous = screen.getByRole('button', { name: PAGINATION_COPY.previous });
+
+    expect(screen.getByText(range(1, PAGE_SIZE))).toBeVisible();
+    expect(previous).toBeDisabled();
+
+    await user.click(next);
+    expect(await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE))).toBeVisible();
+    await waitFor(() => expect(next).toBeEnabled());
+    await user.click(next);
+    expect(await screen.findByText(range(2 * PAGE_SIZE + 1, MANY_TRANSPORTS.length))).toBeVisible();
+    await waitFor(() => expect(screen.getAllByRole('rowheader')).toHaveLength(LAST_PAGE_ROWS));
+    expect(next).toBeDisabled();
+
+    await user.click(previous);
+    expect(await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE))).toBeVisible();
+    await user.click(previous);
+    expect(await screen.findByText(range(1, PAGE_SIZE))).toBeVisible();
+    expect(previous).toBeDisabled();
+    expect(sentQueries.slice(0, 3).map((query) => query[CURSOR_PARAM])).toEqual([
+      undefined,
+      String(PAGE_SIZE),
+      String(2 * PAGE_SIZE),
+    ]);
+  });
+
+  it('holds Next until the next page arrives', async () => {
+    let lists = 0;
+    // The second page waits for the test's go, so the first one still shows meanwhile.
+    let answerNextPage = (): void => undefined;
+    const nextPageAnswered = new Promise<void>((resolve) => {
+      answerNextPage = resolve;
+    });
+    serveTransports(MANY_TRANSPORTS);
+    server.use(
+      // Answers nothing, so the request goes on to the list above once let through.
+      mockHttp.get(TRANSPORTS_URL, async () => {
+        lists += 1;
+        if (lists > 1) {
+          await nextPageAnswered;
+        }
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    const next = await screen.findByRole('button', { name: PAGINATION_COPY.next });
+
+    await user.click(next);
+
+    expect(next).toBeDisabled();
+    answerNextPage();
+    await waitFor(() => expect(next).toBeEnabled());
+    expect(screen.getByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE))).toBeVisible();
+  });
+
+  it('starts again from the first page when a filter or the sort changes', async () => {
+    const sentQueries = serveTransports(MANY_TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    const next = await screen.findByRole('button', { name: PAGINATION_COPY.next });
+
+    await user.click(next);
+    await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: TRANSPORTS_COPY.countryFilter }),
+      countryName(FIRST.country),
+    );
+    expect(await screen.findByText(range(1, PAGE_SIZE))).toBeVisible();
+
+    await waitFor(() => expect(next).toBeEnabled());
+    await user.click(next);
+    await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE));
+    await user.click(screen.getByRole('button', { name: COLUMN_LABEL.driver_name }));
+    expect(await screen.findByText(range(1, PAGE_SIZE))).toBeVisible();
+
+    await waitFor(() =>
+      expect(sentQueries.map((query) => query[CURSOR_PARAM])).toEqual([
+        undefined,
+        String(PAGE_SIZE),
+        undefined,
+        String(PAGE_SIZE),
+        undefined,
+      ]),
+    );
+  });
+
+  it('shows the total from X-Total-Count', async () => {
+    const total = 230;
+    server.use(
+      mockHttp.get(TRANSPORTS_URL, () =>
+        HttpResponse.json(TRANSPORTS, { headers: { [TOTAL_COUNT_HEADER]: String(total) } }),
+      ),
+    );
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+
+    expect(await screen.findByRole('heading', { name: titleWithTotal(total) })).toBeVisible();
+    expect(screen.getAllByRole('rowheader')).toHaveLength(TRANSPORTS.length);
+  });
+
+  it('shows badges and no select to a viewer', async () => {
+    serveTransports(TRANSPORTS);
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    await screen.findByRole('rowheader', { name: FIRST.id });
+
+    const row = within(rowOf(FIRST.id));
+
+    expect(row.getByText(STATUS_LABEL[FIRST.status])).toBeVisible();
+    expect(row.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it('lets an admin change a status and shows it after the refetch', async () => {
+    const newStatus = TransportStatus.AtRisk;
+    const transports = [...TRANSPORTS];
+    let lists = 0;
+    let sentUpdate: unknown;
+    // The refetch waits for the test's go, so the row can be seen while it is still pending.
+    let answerRefetch = (): void => undefined;
+    const refetchAnswered = new Promise<void>((resolve) => {
+      answerRefetch = resolve;
+    });
+    serveTransports(transports);
+    server.use(
+      // Answers nothing, so the request goes on to the list above once let through.
+      mockHttp.get(TRANSPORTS_URL, async () => {
+        lists += 1;
+        if (lists > 1) {
+          await refetchAnswered;
+        }
+      }),
+      mockHttp.patch(TRANSPORT_URL, async ({ request, params }) => {
+        sentUpdate = { id: params.id, body: await request.json() };
+        transports[0] = { ...FIRST, status: newStatus };
+        return HttpResponse.json(transports[0]);
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: ADMIN_SESSION });
+    const select = await screen.findByRole('combobox', {
+      name: TRANSPORTS_COPY.statusOf(FIRST.id),
+    });
+
+    await user.selectOptions(select, STATUS_LABEL[newStatus]);
+
+    await waitFor(() => expect(lists).toBe(2));
+    expect(select).toBeDisabled();
+    expect(select).toHaveValue(newStatus);
+    answerRefetch();
+    await waitFor(() => expect(select).toBeEnabled());
+    expect(select).toHaveValue(newStatus);
+    expect(sentUpdate).toEqual({ id: FIRST.id, body: { status: newStatus } });
+  });
+
+  it('says why on the row when the update fails', async () => {
+    serveTransports(TRANSPORTS);
+    server.use(
+      mockHttp.patch(TRANSPORT_URL, () =>
+        HttpResponse.json({ error: NOT_FOUND_MESSAGE }, { status: HttpStatus.NotFound }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: ADMIN_SESSION });
+    const select = await screen.findByRole('combobox', {
+      name: TRANSPORTS_COPY.statusOf(FIRST.id),
+    });
+
+    await user.selectOptions(select, STATUS_LABEL[TransportStatus.AtRisk]);
+
+    expect(await within(rowOf(FIRST.id)).findByRole('alert')).toHaveTextContent(
+      STATUS_UPDATE_ERRORS.notFound,
+    );
+    expect(select).toBeEnabled();
+    expect(select).toHaveValue(FIRST.status);
+  });
+
+  it('shows the empty state', async () => {
+    serveTransports([]);
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+
+    expect(await screen.findByText(TRANSPORTS_COPY.empty)).toBeVisible();
+    expect(screen.getByRole('heading', { name: titleWithTotal(0) })).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('shows the error state when the total is missing', async () => {
+    server.use(mockHttp.get(TRANSPORTS_URL, () => HttpResponse.json(TRANSPORTS)));
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(TRANSPORTS_COPY.loadError);
+    expect(screen.getByRole('button', { name: TRANSPORTS_COPY.retry })).toBeEnabled();
+    expect(screen.queryByText(TRANSPORTS_COPY.empty)).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('shows the error state with a retry', async () => {
+    serveTransports(TRANSPORTS);
+    // A handler added later answers first: the first request fails, the retry is served.
+    server.use(
+      mockHttp.get(TRANSPORTS_URL, () => emptyResponse(HttpStatus.InternalServerError), {
+        once: true,
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(TRANSPORTS_COPY.loadError);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: TRANSPORTS_COPY.retry }));
+
+    expect(await screen.findByRole('rowheader', { name: FIRST.id })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

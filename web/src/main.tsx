@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { shouldRetryQuery } from './shared/api/shouldRetryQuery';
 
 const ROOT_ELEMENT_ID = 'root';
 
@@ -14,7 +15,7 @@ if (rootElement === null) {
 }
 
 // One client for the page's life, above both screens: login and logout clear its cache.
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: shouldRetryQuery } } });
 
 createRoot(rootElement).render(
   <StrictMode>
