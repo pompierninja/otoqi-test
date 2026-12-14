@@ -575,6 +575,48 @@ describe('TransportsPage', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows a page its rows have left as empty, with the way back', async () => {
+    // A full page of Start, then one more: the one row of the second page.
+    const transports = Array.from({ length: PAGE_SIZE + 1 }, (_, index) => ({
+      ...FIRST,
+      id: `TRP-${index}`,
+    }));
+    const lastRow = transports.length - 1;
+    serveTransports(transports);
+    server.use(
+      mockHttp.patch(TRANSPORT_URL, async ({ request }) => {
+        const { status } = (await request.json()) as Pick<Transport, 'status'>;
+        transports[lastRow] = { ...transports[lastRow], status };
+        return HttpResponse.json(transports[lastRow]);
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: ADMIN_SESSION });
+    await chooseFilter(user, TRANSPORTS_COPY.statusFilter, STATUS_LABEL[FIRST.status]);
+    await user.click(await screen.findByRole('button', { name: PAGINATION_COPY.next }));
+    const lastPage = PAGE_SIZE + 1;
+    expect(
+      await screen.findByText(PAGINATION_COPY.range(lastPage, lastPage, lastPage)),
+    ).toBeVisible();
+
+    // Its one row leaves the filter: the page refetches to no row, and the total to the first page.
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: TRANSPORTS_COPY.statusOf(transports[lastRow].id) }),
+      STATUS_LABEL[TransportStatus.Finish],
+    );
+
+    expect(await screen.findByText(TRANSPORTS_COPY.emptiedPage)).toBeVisible();
+    expect(screen.getByRole('heading', { name: titleWithTotal(PAGE_SIZE) })).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(PAGINATION_COPY.range(lastPage, PAGE_SIZE, PAGE_SIZE)),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: PAGINATION_COPY.previous }));
+
+    expect(await screen.findByText(PAGINATION_COPY.range(1, PAGE_SIZE, PAGE_SIZE))).toBeVisible();
+  });
+
   it('shows the error state when the total is missing', async () => {
     server.use(mockHttp.get(TRANSPORTS_URL, () => HttpResponse.json(TRANSPORTS)));
     renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });

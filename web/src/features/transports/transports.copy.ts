@@ -13,6 +13,7 @@ export const TRANSPORTS_COPY = {
   loading: 'Loading transports…',
   empty: 'No transports yet.',
   noMatch: 'No transports match these filters.',
+  emptiedPage: 'No transports left on this page.',
   loadError: 'The transports could not be loaded.',
   retry: 'Retry',
   retrying: 'Retrying…',

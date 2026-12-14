@@ -1,8 +1,6 @@
-import { FunnelSimpleXIcon, TruckIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { Alert } from '../../../shared/ui/Alert';
 import { Button } from '../../../shared/ui/Button';
-import { EmptyState } from '../../../shared/ui/EmptyState';
 import { Spinner } from '../../../shared/ui/Spinner';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
 import { UI_COPY } from '../../../shared/ui/ui.copy';
@@ -15,6 +13,7 @@ import type { Sort } from '../types/sort';
 import type { TransportFilters } from '../types/transportFilters';
 import { FilterBar } from './FilterBar';
 import { Pagination } from './Pagination';
+import { TransportsEmptyState } from './TransportsEmptyState';
 import styles from './TransportsPage.module.css';
 import { TransportTable } from './TransportTable';
 
@@ -37,7 +36,9 @@ export function TransportsPage() {
     limit: PAGE_SIZE,
     cursor: cursors.at(-1),
   });
-  const showsTable = isPending || (page !== undefined && page.total > 0);
+  const pageIndex = cursors.length;
+  const rowCount = page?.transports.length;
+  const showsTable = isPending || (rowCount !== undefined && rowCount > 0);
 
   function handleFiltersChange(next: TransportFilters): void {
     setFilters(next);
@@ -103,20 +104,14 @@ export function TransportsPage() {
           <span role="status">{TRANSPORTS_COPY.loading}</span>
         </VisuallyHidden>
       )}
-      {page?.total === 0 &&
-        (isFiltered(filters) ? (
-          <EmptyState
-            icon={FunnelSimpleXIcon}
-            message={TRANSPORTS_COPY.noMatch}
-            action={
-              <Button type="button" variant={ButtonVariant.Outline} onClick={handleResetFilters}>
-                {TRANSPORTS_COPY.resetFilters}
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState icon={TruckIcon} message={TRANSPORTS_COPY.empty} />
-        ))}
+      {rowCount === 0 && (
+        <TransportsEmptyState
+          pageIndex={pageIndex}
+          filtered={isFiltered(filters)}
+          onPrevious={handlePrevious}
+          onResetFilters={handleResetFilters}
+        />
+      )}
       {showsTable && (
         <>
           <TransportTable
@@ -129,7 +124,8 @@ export function TransportsPage() {
           <div className={styles.footer}>
             {page && (
               <Pagination
-                pageIndex={cursors.length}
+                pageIndex={pageIndex}
+                rowCount={page.transports.length}
                 total={page.total}
                 // The page on screen may be the one before: its cursor would lead to it again.
                 nextCursor={isPlaceholderData ? null : page.nextCursor}
