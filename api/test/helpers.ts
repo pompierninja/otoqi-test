@@ -2,7 +2,8 @@ import { HttpStatus } from '@nestjs/common';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request, { type Response, type Test } from 'supertest';
-import { DEMO_USERS } from '../src/database/seed.js';
+import { API_ROOT } from '../src/app.constants.js';
+import { DEMO_USERS } from '../src/database/demo-users.js';
 import type { Role } from '../src/generated/prisma/enums.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -12,25 +13,18 @@ import {
   REFRESH_COOKIE,
   REFRESH_TOKEN_SEPARATOR,
 } from '../src/modules/auth/auth.constants.js';
-import type { AccessTokenClaims } from '../src/modules/auth/auth.service.js';
 import type { TokenResponse } from '../src/modules/auth/dto/token.response.js';
-import { API_ROOT } from './app.factory.js';
+import type { AccessTokenClaims } from '../src/modules/auth/types/access-token-claims.js';
+import type { RefreshToken } from '../src/modules/auth/types/refresh-token.js';
+import type { Credentials } from './types/credentials.js';
+import type { SetCookie } from './types/set-cookie.js';
+import type { SignedIn } from './types/signed-in.js';
 
 const FORWARDED_FOR = 'X-Forwarded-For';
 const AUTHORIZATION = 'Authorization';
 const BEARER_SCHEME = 'Bearer';
 const COOKIE_ATTRIBUTE_SEPARATOR = '; ';
 const jwt = new JwtService();
-
-export interface Credentials {
-  email: string;
-  password: string;
-}
-
-export interface SignedIn {
-  token: string;
-  cookie: string;
-}
 
 export const authPath = (path: AuthPath) => `${API_ROOT}/${AUTH_ROUTE}/${path}`;
 
@@ -73,8 +67,7 @@ export function demoCredentials(role: Role): Credentials {
   return { email: user.email, password: user.password };
 }
 
-// The refresh cookie a response sets: the name=value pair to send back, then its attributes.
-export function refreshCookieSetBy(response: Response): { pair: string; attributes: string[] } {
+export function refreshCookieSetBy(response: Response): SetCookie {
   const header = response
     .get('Set-Cookie')
     ?.find((cookie) => cookie.startsWith(`${REFRESH_COOKIE.name}=`));
@@ -85,7 +78,7 @@ export function refreshCookieSetBy(response: Response): { pair: string; attribut
   return { pair, attributes };
 }
 
-export function refreshTokenOf(cookie: string): { sessionId: string; secret: string } {
+export function refreshTokenOf(cookie: string): RefreshToken {
   const [sessionId, secret] = cookie
     .slice(`${REFRESH_COOKIE.name}=`.length)
     .split(REFRESH_TOKEN_SEPARATOR);

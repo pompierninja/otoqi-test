@@ -11,14 +11,13 @@ import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator.js';
 import { ERROR_MESSAGES } from '../../../common/errors/error-messages.js';
 import { Role } from '../../../generated/prisma/enums.js';
-import type { AccessTokenClaims } from '../auth.service.js';
 import { SessionsService } from '../sessions.service.js';
+import type { AccessTokenClaims } from '../types/access-token-claims.js';
+import type { UnverifiedClaims } from '../types/unverified-claims.js';
 
 // RFC 6750: `Bearer <token>`, the scheme matched case-insensitively.
 const BEARER_CREDENTIALS = /^Bearer +(\S+)$/i;
 const ROLES: readonly unknown[] = Object.values(Role);
-
-type UnverifiedClaims = Partial<Record<keyof AccessTokenClaims, unknown>>;
 
 @Injectable()
 export class AuthGuard implements CanActivate {

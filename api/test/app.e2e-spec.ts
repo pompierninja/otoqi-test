@@ -2,10 +2,10 @@ import { BadRequestException, Controller, Get, HttpStatus, Logger } from '@nestj
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CACHE_CONTROL_HEADER, NO_STORE } from '../src/app.setup.js';
+import { API_ROOT, CACHE_CONTROL_HEADER, NO_STORE } from '../src/app.constants.js';
 import { Public } from '../src/common/decorators/public.decorator.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
-import { API_ROOT, createTestApp } from './app.factory.js';
+import { createTestApp } from './app.factory.js';
 
 const UNKNOWN_PATH = 'no-such-route';
 const VALIDATION_FAILURE_PATH = 'validation-failure';

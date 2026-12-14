@@ -3,9 +3,11 @@ import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Test } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { API_ROOT } from '../src/app.constants.js';
+import { SECOND_MS } from '../src/common/constants/time.constants.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { DEMO_USERS } from '../src/database/seed.js';
+import { DEMO_USERS } from '../src/database/demo-users.js';
 import { Role } from '../src/generated/prisma/enums.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -15,11 +17,10 @@ import {
   PASSWORD_MAX_LENGTH,
   REFRESH_SECRET_BYTES,
   REFRESH_SECRET_ENCODING,
-  SECOND_MS,
   SESSION_TTL_MS,
 } from '../src/modules/auth/auth.constants.js';
 import { permissionsOf } from '../src/modules/authorization/role-permissions.js';
-import { API_ROOT, createTestApp } from './app.factory.js';
+import { createTestApp } from './app.factory.js';
 import {
   demoCredentials,
   postLogin,

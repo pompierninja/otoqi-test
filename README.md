@@ -291,7 +291,7 @@ api/                     NestJS API
 ├── prisma/              schema and reviewed SQL migrations
 └── src/
     ├── config/          environment validated at boot
-    ├── common/          what no feature owns: errors, filters, decorators
+    ├── common/          what no feature owns: constants, errors, filters, decorators, types
     ├── database/        Prisma service, connection URL, seed
     └── modules/         auth (who you are), authorization (what you may do), transports
 web/                     React app (blocks 7 to 9)

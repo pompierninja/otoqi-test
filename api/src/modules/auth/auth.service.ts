@@ -2,32 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hash, verify } from 'argon2';
-import { isUUID } from 'class-validator';
 import { PrismaService } from '../../database/prisma.service.js';
-import type { User } from '../../generated/prisma/client.js';
-import type { Role } from '../../generated/prisma/enums.js';
 import { permissionsOf } from '../authorization/role-permissions.js';
-import {
-  ACCESS_TOKEN_TTL_SECONDS,
-  ARGON2_OPTIONS,
-  REFRESH_TOKEN_SEPARATOR,
-} from './auth.constants.js';
-import type { TokenResponse } from './dto/token.response.js';
-import { type SessionSecret, SessionsService } from './sessions.service.js';
-
-type Account = Pick<User, 'id' | 'role'>;
-
-export interface AccessTokenClaims {
-  user_id: string;
-  role: Role;
-  sid: string;
-}
-
-export interface IssuedSession {
-  response: TokenResponse;
-  cookieValue: string;
-  expiresAt: Date;
-}
+import { ACCESS_TOKEN_TTL_SECONDS, ARGON2_OPTIONS } from './auth.constants.js';
+import { formatRefreshToken, parseRefreshToken } from './refresh-token.js';
+import { SessionsService } from './sessions.service.js';
+import type { AccessTokenClaims } from './types/access-token-claims.js';
+import type { Account } from './types/account.js';
+import type { IssuedSession } from './types/issued-session.js';
+import type { SessionSecret } from './types/session-secret.js';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -53,7 +36,7 @@ export class AuthService implements OnModuleInit {
   }
 
   async refresh(cookieValue: string | undefined): Promise<IssuedSession | null> {
-    const presented = parseRefreshCookie(cookieValue);
+    const presented = parseRefreshToken(cookieValue);
     if (!presented) {
       return null;
     }
@@ -66,7 +49,7 @@ export class AuthService implements OnModuleInit {
   }
 
   async logout(cookieValue: string): Promise<void> {
-    const presented = parseRefreshCookie(cookieValue);
+    const presented = parseRefreshToken(cookieValue);
     if (!presented) {
       return;
     }
@@ -102,7 +85,7 @@ export class AuthService implements OnModuleInit {
         expires_in: ACCESS_TOKEN_TTL_SECONDS,
         permissions: permissionsOf(account.role),
       },
-      cookieValue: [session.sessionId, session.secret].join(REFRESH_TOKEN_SEPARATOR),
+      cookieValue: formatRefreshToken(session),
       expiresAt: session.expiresAt,
     };
   }
@@ -111,15 +94,4 @@ export class AuthService implements OnModuleInit {
     const claims: AccessTokenClaims = { user_id: account.id, role: account.role, sid: sessionId };
     return this.jwt.sign(claims);
   }
-}
-
-// Exactly `<uuid>.<secret>`; the id is checked before any query, as Postgres errors on a bad UUID.
-function parseRefreshCookie(
-  value: string | undefined,
-): Pick<SessionSecret, 'sessionId' | 'secret'> | null {
-  const [sessionId, secret, ...rest] = value?.split(REFRESH_TOKEN_SEPARATOR) ?? [];
-  if (rest.length > 0 || !isUUID(sessionId) || !secret) {
-    return null;
-  }
-  return { sessionId, secret };
 }

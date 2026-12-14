@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DATABASE_PORT } from '../database/database.constants.js';
-import { DEFAULT_PORT, JWT_SECRET_MIN_BYTES, validateEnvironment } from './env.validation.js';
+import { DEFAULT_PORT, JWT_SECRET_MIN_BYTES } from './config.constants.js';
+import { validateEnvironment } from './env.validation.js';
 
 const DATABASE = {
   DATABASE_HOST: '127.0.0.1',

@@ -4,6 +4,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { hash } from 'argon2';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { API_ROOT } from '../src/app.constants.js';
+import { SECOND_MS } from '../src/common/constants/time.constants.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { Role } from '../src/generated/prisma/enums.js';
@@ -14,11 +16,11 @@ import {
   AuthPath,
   REFRESH_COOKIE,
   REFRESH_TOKEN_SEPARATOR,
-  SECOND_MS,
 } from '../src/modules/auth/auth.constants.js';
 import { permissionsOf } from '../src/modules/authorization/role-permissions.js';
-import { ACCESS_ROUTE, AccessController, AccessPath } from './access.controller.js';
-import { API_ROOT, createTestApp } from './app.factory.js';
+import { ACCESS_ROUTE, AccessPath } from './access.constants.js';
+import { AccessController } from './access.controller.js';
+import { createTestApp } from './app.factory.js';
 import {
   authorization,
   authPath,

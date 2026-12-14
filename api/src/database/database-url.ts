@@ -1,16 +1,11 @@
-import type { EnvironmentVariables } from '../config/env.validation.js';
 import { DEFAULT_DATABASE_PORT } from './database.constants.js';
+import type { DatabaseSettings } from './types/database-settings.js';
 
 const SCHEME = 'postgresql';
 const SOCKET_DIRECTORY_PREFIX = '/';
 // With a host parameter, pg and Prisma ignore the authority's host, which a URL still requires.
 const SOCKET_AUTHORITY_HOST = 'localhost';
 const SOCKET_HOST_PARAMETER = 'host';
-
-type DatabaseSettings = Pick<
-  EnvironmentVariables,
-  'DATABASE_HOST' | 'DATABASE_PORT' | 'DATABASE_USER' | 'DATABASE_PASSWORD' | 'DATABASE_NAME'
->;
 
 export function databaseUrl(env: DatabaseSettings): string {
   const user = encodeURIComponent(env.DATABASE_USER);

@@ -2,10 +2,12 @@ import { HttpStatus } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { API_ROOT } from '../src/app.constants.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
 import { Role } from '../src/generated/prisma/enums.js';
-import { ACCESS_ROUTE, AccessController, AccessPath } from './access.controller.js';
-import { API_ROOT, createTestApp } from './app.factory.js';
+import { ACCESS_ROUTE, AccessPath } from './access.constants.js';
+import { AccessController } from './access.controller.js';
+import { createTestApp } from './app.factory.js';
 import { authorization, loginAs } from './helpers.js';
 
 describe('authorization', () => {

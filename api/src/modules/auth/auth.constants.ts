@@ -1,11 +1,8 @@
 import type { ThrottlerOptions } from '@nestjs/throttler';
 import { argon2id, type HashOptions } from 'argon2';
 import type { CookieOptions } from 'express';
-import { API_PREFIX, API_VERSION } from '../../app.setup.js';
-
-export const SECOND_MS = 1000;
-const MINUTE_MS = 60 * SECOND_MS;
-const HOUR_MS = 60 * MINUTE_MS;
+import { API_ROOT } from '../../app.constants.js';
+import { HOUR_MS, MINUTE_MS, SECOND_MS } from '../../common/constants/time.constants.js';
 
 export const AUTH_ROUTE = 'auth';
 
@@ -47,6 +44,6 @@ export const REFRESH_COOKIE = {
     secure: true,
     sameSite: 'strict',
     // The auth routes alone receive it, never the other API calls.
-    path: `/${API_PREFIX}/v${API_VERSION}/${AUTH_ROUTE}`,
+    path: `${API_ROOT}/${AUTH_ROUTE}`,
   },
 } satisfies { name: string; options: CookieOptions };

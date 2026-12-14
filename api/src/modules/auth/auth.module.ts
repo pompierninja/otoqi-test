@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
-import type { EnvironmentVariables } from '../../config/env.validation.js';
+import type { EnvironmentVariables } from '../../config/environment-variables.js';
 import { ACCESS_TOKEN_TTL_SECONDS, JWT_ALGORITHM } from './auth.constants.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';

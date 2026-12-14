@@ -3,19 +3,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { REFRESH_SECRET_BYTES, REFRESH_SECRET_ENCODING, SESSION_TTL_MS } from './auth.constants.js';
+import type { RotatedSecret } from './types/rotated-secret.js';
+import type { SessionSecret } from './types/session-secret.js';
 
 // The secret carries 256 random bits: a fast hash leaves nothing to guess.
 const REFRESH_HASH_ALGORITHM = 'sha256';
-
-export interface SessionSecret {
-  sessionId: string;
-  secret: string;
-  expiresAt: Date;
-}
-
-export interface RotatedSecret extends SessionSecret {
-  userId: string;
-}
 
 @Injectable()
 export class SessionsService {

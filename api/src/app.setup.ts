@@ -1,17 +1,12 @@
-import { type NestApplicationOptions, VersioningType } from '@nestjs/common';
+import { VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
+import { API_PREFIX, API_VERSION, CACHE_CONTROL_HEADER, NO_STORE } from './app.constants.js';
 
-export const API_PREFIX = 'api';
-export const API_VERSION = '1';
-export const CACHE_CONTROL_HEADER = 'Cache-Control';
-export const NO_STORE = 'no-store';
 // Cloud Run's front end appends the client address to X-Forwarded-For.
 const TRUSTED_PROXY_HOPS = 1;
-
-export const APP_OPTIONS = { bodyParser: false } satisfies NestApplicationOptions;
 
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix(API_PREFIX);
