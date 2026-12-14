@@ -19,10 +19,12 @@
   status = 200
 
 # Netlify applies these to the files it serves only: proxied API responses keep the API's headers.
+# The one hash admits React Aria's single injected stylesheet, its touch-action rule for pressable
+# elements, by its exact content; any other inline style stays blocked.
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    Content-Security-Policy = "default-src 'self'; style-src 'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     Permissions-Policy = "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
     Referrer-Policy = "no-referrer"
     X-Content-Type-Options = "nosniff"

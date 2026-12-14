@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { HttpResponse, http as mockHttp } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API_BASE, HttpStatus } from '../../../shared/api/api.constants';
@@ -74,6 +74,9 @@ const TRANSPORTS: Transport[] = [
   },
 ];
 const [FIRST] = TRANSPORTS;
+const COUNTRIES = Object.values(Country);
+// Typed into the country filter: part of one name, in another case.
+const COUNTRY_SEARCH = 'SPA';
 // Two full pages and a short third one.
 const LAST_PAGE_ROWS = 20;
 const MANY_TRANSPORTS = Array.from({ length: 2 * PAGE_SIZE + LAST_PAGE_ROWS }, (_, index) => ({
@@ -129,6 +132,22 @@ function range(first: number, last: number): string {
   return PAGINATION_COPY.range(first, last, MANY_TRANSPORTS.length);
 }
 
+function filterNamed(name: string): HTMLElement {
+  return screen.getByRole('combobox', { name });
+}
+
+// As a user does: open the filter, then pick the option.
+async function chooseFilter(user: UserEvent, filter: string, option: string): Promise<void> {
+  await user.click(filterNamed(filter));
+  await user.click(await screen.findByRole('option', { name: option }));
+}
+
+function listedOptions(): (string | null)[] {
+  return within(screen.getByRole('listbox'))
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+}
+
 describe('TransportsPage', () => {
   it("shows the brief's columns", async () => {
     serveTransports(TRANSPORTS);
@@ -166,23 +185,24 @@ describe('TransportsPage', () => {
     const sentQueries = serveTransports(TRANSPORTS);
     const user = userEvent.setup();
     renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
-    const statusFilter = screen.getByRole('combobox', { name: TRANSPORTS_COPY.statusFilter });
-    const countryFilter = screen.getByRole('combobox', { name: TRANSPORTS_COPY.countryFilter });
+    const { statusFilter, countryFilter, all } = TRANSPORTS_COPY;
     const reset = screen.getByRole('button', { name: TRANSPORTS_COPY.reset });
 
     expect(await screen.findByRole('heading', { name: titleWithTotal(3) })).toBeVisible();
+    expect(filterNamed(statusFilter)).toHaveValue(all);
     expect(reset).toBeDisabled();
 
-    await user.selectOptions(statusFilter, STATUS_LABEL[TransportStatus.AtRisk]);
+    await chooseFilter(user, statusFilter, STATUS_LABEL[TransportStatus.AtRisk]);
     expect(await screen.findByRole('heading', { name: titleWithTotal(1) })).toBeVisible();
+    expect(filterNamed(statusFilter)).toHaveValue(STATUS_LABEL[TransportStatus.AtRisk]);
 
-    await user.selectOptions(countryFilter, countryName(Country.ES));
-    await user.selectOptions(statusFilter, TRANSPORTS_COPY.all);
+    await chooseFilter(user, countryFilter, countryName(Country.ES));
+    await chooseFilter(user, statusFilter, all);
     expect(await screen.findByRole('heading', { name: titleWithTotal(2) })).toBeVisible();
 
     await user.click(reset);
     expect(await screen.findByRole('heading', { name: titleWithTotal(3) })).toBeVisible();
-    expect(countryFilter).toHaveValue('');
+    expect(filterNamed(countryFilter)).toHaveValue(all);
     expect(reset).toBeDisabled();
     await waitFor(() =>
       expect(sentQueries).toEqual([
@@ -193,6 +213,65 @@ describe('TransportsPage', () => {
         FIRST_PAGE_QUERY,
       ]),
     );
+  });
+
+  it('lists every country with "All" first, and narrows the list as the user types', async () => {
+    serveTransports(TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+
+    await user.click(filterNamed(TRANSPORTS_COPY.countryFilter));
+    expect(listedOptions()).toEqual([TRANSPORTS_COPY.all, ...COUNTRIES.map(countryName)]);
+
+    await user.keyboard(COUNTRY_SEARCH);
+    expect(listedOptions()).toEqual([countryName(Country.ES)]);
+  });
+
+  it('chooses the highlighted country with the keyboard', async () => {
+    const sentQueries = serveTransports(TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    await screen.findByRole('rowheader', { name: FIRST.id });
+
+    await user.click(filterNamed(TRANSPORTS_COPY.countryFilter));
+    await user.keyboard(`${COUNTRY_SEARCH}{ArrowDown}{Enter}`);
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(filterNamed(TRANSPORTS_COPY.countryFilter)).toHaveValue(countryName(Country.ES));
+    await waitFor(() =>
+      expect(sentQueries.at(-1)).toEqual({ ...FIRST_PAGE_QUERY, country: Country.ES }),
+    );
+  });
+
+  it('closes the options on Escape and keeps the filter as it was', async () => {
+    const sentQueries = serveTransports(TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    await screen.findByRole('rowheader', { name: FIRST.id });
+    const countryFilter = filterNamed(TRANSPORTS_COPY.countryFilter);
+
+    await user.click(countryFilter);
+    await user.keyboard(COUNTRY_SEARCH);
+    expect(screen.getByRole('listbox')).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(countryFilter).toHaveValue(TRANSPORTS_COPY.all);
+    expect(sentQueries).toEqual([FIRST_PAGE_QUERY]);
+  });
+
+  it('lists the statuses under their own names', async () => {
+    serveTransports(TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+
+    await user.click(filterNamed(TRANSPORTS_COPY.statusFilter));
+
+    expect(listedOptions()).toEqual([
+      TRANSPORTS_COPY.all,
+      ...Object.values(TransportStatus).map((status) => STATUS_LABEL[status]),
+    ]);
   });
 
   it("sends the clicked column's sort and order, and marks it with aria-sort", async () => {
@@ -289,10 +368,7 @@ describe('TransportsPage', () => {
 
     await user.click(next);
     await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE));
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: TRANSPORTS_COPY.countryFilter }),
-      countryName(FIRST.country),
-    );
+    await chooseFilter(user, TRANSPORTS_COPY.countryFilter, countryName(FIRST.country));
     expect(await screen.findByText(range(1, PAGE_SIZE))).toBeVisible();
 
     await waitFor(() => expect(next).toBeEnabled());
@@ -461,10 +537,7 @@ describe('TransportsPage', () => {
     renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
     await screen.findByRole('rowheader', { name: FIRST.id });
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: TRANSPORTS_COPY.statusFilter }),
-      STATUS_LABEL[TransportStatus.Finish],
-    );
+    await chooseFilter(user, TRANSPORTS_COPY.statusFilter, STATUS_LABEL[TransportStatus.Finish]);
     expect(await screen.findByText(TRANSPORTS_COPY.noMatch)).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: TRANSPORTS_COPY.resetFilters }));

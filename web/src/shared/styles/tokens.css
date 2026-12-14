@@ -41,15 +41,27 @@
 
   --button-radius: 100px;
   --input-radius: 8px;
+  --popover-radius: 12px;
   --card-radius: 16px;
   --control-height: 3rem;
+  --option-height: 2.5rem;
+  --trigger-size: 2rem;
   --icon-size: 1.25rem;
+  --flag-width: 1.125rem;
+  --flag-radius: 2px;
+  /* A white band would melt into the page without it. */
+  --flag-edge: color-mix(in srgb, var(--grey-900) 15%, transparent);
+  /* One soft layer close to the surface, one wider and fainter: it floats without a hard edge. */
+  --shadow-popover:
+    0 2px 4px color-mix(in srgb, var(--grey-900) 6%, transparent),
+    0 12px 32px color-mix(in srgb, var(--grey-900) 12%, transparent);
   --border-width: 1px;
   --outline-border-width: 1.5px;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
   --disabled-opacity: 0.4;
   --duration-fast: 150ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --duration-spin: 800ms;
   --duration-confirm: 2.4s;
 }
