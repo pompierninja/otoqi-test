@@ -206,15 +206,17 @@ You need Node 24 (`.nvmrc`), npm and Docker.
 nvm use
 cp api/.env.example api/.env
 openssl rand -base64 32               # paste the output as JWT_SECRET in api/.env
-docker compose up --build release     # Postgres on 127.0.0.1:5434, migrated; it keeps running
+docker compose up --build release     # Postgres on 127.0.0.1:5434, migrated and seeded; it keeps running
 cd api
 npm ci
 npx prisma generate                   # the typed client, in src/generated (not committed)
 npm run start:dev                     # http://localhost:3000/api/v1
 ```
 
-The API refuses to start when a variable is missing, its secret is weak or the database does not
-answer. `docker compose down -v` stops Postgres and deletes its data. Build the API image with
+The release step applies the migrations, then seeds the brief's two accounts (`admin@otoqi.com`,
+`viewer@otoqi.com`) and its 230 transports. It is idempotent: run it again and nothing changes, an
+admin's status update included. The API refuses to start when a variable is missing, its secret is
+weak or the database does not answer. `docker compose down -v` stops Postgres and deletes its data. Build the API image with
 `docker build -t otoqi-api api`.
 
 <details>
@@ -287,7 +289,7 @@ Built in thirteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 0 | Repository |
 | ✅ | 1 | API skeleton: validated config, uniform errors, CI |
 | ✅ | 2 | Database: Prisma schema, migrations, Testcontainers |
-| 🚧 | 3 | Seed: the demo accounts and the 230 transports |
+| ✅ | 3 | Seed: the demo accounts and the 230 transports |
 | ⏳ | 4 | Authorization: permission matrix, deny by default |
 | ⏳ | 5 | Authentication: login, sessions, refresh, logout |
 | ⏳ | 6 | Transports API: list, filters, status update |
