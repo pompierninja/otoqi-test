@@ -1,8 +1,12 @@
+import type { ApiResponse } from '../types/apiResponse';
 import type { ErrorBody } from '../types/errorBody';
 import { API_BASE, CONTENT_TYPE_HEADER, HttpStatus, JSON_MEDIA_TYPE } from './api.constants';
 import { ApiError } from './apiError';
 
-export async function http<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function httpResponse<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<ApiResponse<T>> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined) {
     headers.set(CONTENT_TYPE_HEADER, JSON_MEDIA_TYPE);
@@ -15,6 +19,15 @@ export async function http<T>(path: string, init: RequestInit = {}): Promise<T> 
   if (!response.ok) {
     throw new ApiError(response.status, await errorMessage(response));
   }
+  return { body: await readBody<T>(response), headers: response.headers };
+}
+
+export async function http<T>(path: string, init?: RequestInit): Promise<T> {
+  const { body } = await httpResponse<T>(path, init);
+  return body;
+}
+
+async function readBody<T>(response: Response): Promise<T> {
   if (response.status === HttpStatus.NoContent) {
     return undefined as T;
   }

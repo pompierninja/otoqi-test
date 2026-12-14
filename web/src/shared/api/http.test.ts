@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { server } from '../../test/server';
 import { API_BASE, CONTENT_TYPE_HEADER, HttpStatus, JSON_MEDIA_TYPE } from './api.constants';
 import { ApiError } from './apiError';
-import { http } from './http';
+import { http, httpResponse } from './http';
 
 const PATH = '/resource';
 const RESOURCE_URL = `${API_BASE}${PATH}`;
 const RESOURCE = { id: 'TRP-001' };
+const COUNT_HEADER = 'X-Total-Count';
+const COUNT = '230';
 const FORBIDDEN_MESSAGE = 'Forbidden — admin role required';
 const BAD_GATEWAY = 'Bad Gateway';
 
@@ -32,6 +34,19 @@ describe('http', () => {
       contentType: JSON_MEDIA_TYPE,
       body: RESOURCE,
     });
+  });
+
+  it("returns the response's headers with its body", async () => {
+    server.use(
+      mockHttp.get(RESOURCE_URL, () =>
+        HttpResponse.json(RESOURCE, { headers: { [COUNT_HEADER]: COUNT } }),
+      ),
+    );
+
+    const { body, headers } = await httpResponse(PATH);
+
+    expect(body).toEqual(RESOURCE);
+    expect(headers.get(COUNT_HEADER)).toBe(COUNT);
   });
 
   it('returns undefined for 204', async () => {
