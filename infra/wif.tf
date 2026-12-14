@@ -1,5 +1,11 @@
 # GitHub Actions deploys without a key: each run trades GitHub's OIDC token for a short-lived one.
 
+locals {
+  deploy_ref = "refs/heads/main"
+  # GitHub's workflow_ref claim: <owner>/<repository>/<path to the workflow>@<ref>.
+  deploy_workflow_ref = "${var.github_repository}/.github/workflows/ci.yml@${local.deploy_ref}"
+}
+
 resource "google_iam_workload_identity_pool" "github" {
   workload_identity_pool_id = "github"
   display_name              = "GitHub Actions"
@@ -12,11 +18,13 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   workload_identity_pool_provider_id = "github"
   display_name                       = "GitHub OIDC"
 
-  # Only runs of this repository, on main: no pull request, no fork, no other branch.
+  # Any workflow or trigger on main could otherwise mint deploy credentials: only ci.yml, on a push.
   attribute_condition = join(" && ", [
     "assertion.repository_id == '${var.github_repository_id}'",
     "assertion.repository_owner_id == '${var.github_repository_owner_id}'",
-    "assertion.ref == 'refs/heads/main'",
+    "assertion.ref == '${local.deploy_ref}'",
+    "assertion.workflow_ref == '${local.deploy_workflow_ref}'",
+    "assertion.event_name == 'push'",
   ])
 
   attribute_mapping = {

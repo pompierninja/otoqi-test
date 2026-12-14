@@ -29,6 +29,17 @@ variable "github_repository_owner_id" {
   }
 }
 
+# The workflow_ref claim names the repository, not its id: a rename stops deploys until updated.
+variable "github_repository" {
+  description = "The repository as <owner>/<name>, as GitHub's workflow_ref claim writes it."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.github_repository))
+    error_message = "github_repository is <owner>/<name>."
+  }
+}
+
 variable "api_min_instances" {
   description = "API instances kept warm: 0 scales to zero, 1 on demo day removes the cold start."
   type        = number

@@ -1,6 +1,7 @@
 project_id = "otoqi-demo-be7422"
 region     = "europe-west1"
 
-# pompierninja/otoqi-test, by id: gh api repos/pompierninja/otoqi-test --jq '.id, .owner.id'
+# gh api repos/pompierninja/otoqi-test --jq '.full_name, .id, .owner.id'
+github_repository          = "pompierninja/otoqi-test"
 github_repository_id       = "1496422001"
 github_repository_owner_id = "34425799"
