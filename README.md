@@ -449,15 +449,15 @@ Then, with Terraform 1.15 and the credentials of a project owner
 
 ```bash
 cd infra
-cp terraform.tfvars.example terraform.tfvars   # the project, the region, the repository's ids
+cp terraform.tfvars.example terraform.tfvars   # the project, the region, the repository's name and ids
 terraform init
 terraform apply
 ```
 
 The apply enables the APIs it needs, then creates the Cloud SQL instance (several minutes), the two
 secrets, the image registry, the runtime and deployer accounts, the federation that lets this
-repository's `main` act as the deployer, and the `otoqi-api` service and `otoqi-release` job. Both
-start on Google's sample image until CI deploys the API's.
+repository's deploy workflow, run by a push to `main`, act as the deployer, and the `otoqi-api`
+service and `otoqi-release` job. Both start on Google's sample image until CI deploys the API's.
 
 The deploy job reads five values. They are repository variables, not secrets: federation needs no
 key. From `infra/`:
@@ -493,7 +493,8 @@ Once the `api`, `web` and `terraform` checks pass, the `deploy` job of
 A failed release stops the deploy, and the service keeps its current revision. Deploys never run in
 parallel and are never cancelled midway; a merge that lands while one runs waits, and a newer one
 replaces it in the queue, which is harmless since each image holds every earlier change. A pull
-request never deploys: the federation admits `main` only.
+request never deploys: the federation admits only `ci.yml` run by a push to `main`, so no other
+workflow, and no manual or scheduled run, can take the deployer's identity.
 
 Netlify builds the web app on its own, with no token in GitHub, so the web app can go live a few
 minutes before the API it calls. A change to the contract therefore ships in two steps (expand,
