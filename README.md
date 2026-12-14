@@ -24,6 +24,17 @@ filter it by status and country, and, as an admin, update a transport right from
 
 ---
 
+## Live
+
+|  |  |
+|---|---|
+| **Web app** | <https://otoqi-test.netlify.app> |
+| **API** | `https://otoqi-test.netlify.app/api/v1` |
+| **API reference** | <https://otoqi-test.netlify.app/api/docs> |
+
+Sign in with one of the brief's [two accounts](#getting-started), and use a private window for the
+second.
+
 ## At a glance
 
 |  |  |
@@ -306,7 +317,8 @@ CI runs the same three commands in a third job, and refuses providers the lock f
 Base URL: `/api/v1`.
 
 API reference: Swagger UI at <http://localhost:3000/api/docs> on the local API, built from the code,
-and its OpenAPI document at `/api/docs-json`. The public URL comes with block 12.
+and its OpenAPI document at `/api/docs-json`; the deployed one is at
+<https://otoqi-test.netlify.app/api/docs>.
 
 | Method | Path | Access | Success | Errors |
 |---|---|---|---|---|
@@ -337,7 +349,7 @@ the API sets, `-b` sends it back. `jq` keeps the access token from the login's b
 transport calls send it as `Authorization: Bearer <token>`.
 
 ```bash
-API=http://localhost:3000/api/v1
+API=http://localhost:3000/api/v1   # or the deployed API, https://otoqi-test.netlify.app/api/v1
 
 # Log in: the refresh cookie in the jar, the access token in $TOKEN
 TOKEN=$(curl -s -c cookies.txt -H 'Content-Type: application/json' \
@@ -365,7 +377,8 @@ session ends: its access token stops working too.
 ## Deploy
 
 The API runs on Cloud Run in a GCP project of its own, described by Terraform in
-[`infra/`](infra/), one file per concern. Deploying on every push to `main` comes with block 12.
+[`infra/`](infra/), one file per concern, and the web app on Netlify. Every push to `main` deploys
+both.
 
 ### First time
 
@@ -391,7 +404,7 @@ secrets, the image registry, the runtime and deployer accounts, the federation t
 repository's `main` act as the deployer, and the `otoqi-api` service and `otoqi-release` job. Both
 start on Google's sample image until CI deploys the API's.
 
-The deploy job (block 12) reads five values. They are repository variables, not secrets: federation needs no
+The deploy job reads five values. They are repository variables, not secrets: federation needs no
 key. From `infra/`:
 
 ```bash
@@ -405,8 +418,45 @@ gh variable set GCP_REGISTRY --body "$(terraform output -raw registry)"
 `terraform output` also gives the service URL, which Netlify's proxy points at, the service and job
 names, the runtime account and the Cloud SQL connection name.
 
+Last, the Netlify site `otoqi-test` is linked to this repository, with deploy previews turned off in
+its settings: a pull request's preview would serve unreviewed code in front of the production API,
+and `netlify.toml` cannot forbid it, since each pull request brings its own copy of that file.
+
 On demo day, `terraform apply -var api_min_instances=1` keeps one instance warm, so the first
 request meets no cold start; a plain `terraform apply` scales back to zero afterwards.
+
+### Every push to `main`
+
+Once the `api`, `web` and `terraform` checks pass, the `deploy` job of
+[`ci.yml`](.github/workflows/ci.yml) signs in as the deployer through federation, then:
+1. builds the API's image for `linux/amd64`, tags it with the commit's SHA and pushes it to the
+   registry;
+2. points the `otoqi-release` job at that image and runs it to the end: migrations, then the seed;
+3. only then rolls the `otoqi-api` service out to the same image; the new revision takes the
+   traffic once it has started.
+
+A failed release stops the deploy, and the service keeps its current revision. Merges deploy one at
+a time, in order, and a pull request never deploys: the federation admits `main` only.
+
+Netlify builds the web app on its own, with no token in GitHub: in `web/`, the typecheck, the tests
+and the build, then it publishes `dist/` and forwards `/api/*` to the service, as
+[`netlify.toml`](netlify.toml) says. The files it serves carry a `'self'`-only Content Security
+Policy; the API's responses keep the headers the API sets.
+
+### Rollback
+
+With a project owner's credentials, send the traffic back to an earlier revision:
+
+```bash
+gcloud run revisions list --service otoqi-api --region europe-west1 --project otoqi-demo-be7422
+gcloud run services update-traffic otoqi-api --to-revisions <revision>=100 \
+  --region europe-west1 --project otoqi-demo-be7422
+```
+
+The traffic then stays on that revision, and later deploys add revisions without serving them:
+`--to-latest` in place of `--to-revisions` hands it back to the newest. A rollback does not undo a
+migration: the earlier revision runs on the current schema. The registry keeps the five most recent
+images, so only the last few revisions can still start.
 
 ### Teardown
 
@@ -437,6 +487,7 @@ web/                     React app (blocks 7 to 9)
     └── test/            the Vitest setup and the MSW server
 infra/                   Terraform: Cloud Run, Cloud SQL, secrets, registry, keyless CI
 docs/superpowers/        the design and the implementation plan
+netlify.toml             Netlify: the web app's build, the /api proxy, the security headers
 ```
 
 </details>
