@@ -1,12 +1,31 @@
 import { HttpStatus, type Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { OpenAPIObject, OperationObject, SecuritySchemeObject } from '@nestjs/swagger';
+import type {
+  OpenAPIObject,
+  OperationObject,
+  ParameterObject,
+  SecuritySchemeObject,
+} from '@nestjs/swagger';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { API_TITLE, API_VERSION, DOCS_JSON_PATH, DOCS_PATH } from '../src/app.constants.js';
+import {
+  API_ROOT,
+  API_TITLE,
+  API_VERSION,
+  DOCS_JSON_PATH,
+  DOCS_PATH,
+} from '../src/app.constants.js';
 import { ErrorResponse } from '../src/common/errors/error.response.js';
+import { Country, TransportStatus } from '../src/generated/prisma/enums.js';
 import { AUTH_ROUTE, AuthPath, REFRESH_COOKIE } from '../src/modules/auth/auth.constants.js';
 import { TokenResponse } from '../src/modules/auth/dto/token.response.js';
+import type { ListTransportsQuery } from '../src/modules/transports/dto/list-transports.query.js';
+import { TransportResponse } from '../src/modules/transports/dto/transport.response.js';
+import { UpdateTransportStatusDto } from '../src/modules/transports/dto/update-transport-status.dto.js';
+import {
+  TRANSPORT_ID_PARAM,
+  TRANSPORTS_ROUTE,
+} from '../src/modules/transports/transports.constants.js';
 import { createTestApp } from './app.factory.js';
 import { authPath } from './helpers.js';
 
@@ -34,12 +53,15 @@ const REFRESH_COOKIE_SCHEME = {
   name: REFRESH_COOKIE.name,
 } satisfies SecuritySchemeObject;
 
-const jsonBodyOf = ({ name }: Type) => ({
+const schemaOf = ({ name }: Type) => ({ $ref: `${SCHEMA_REF}${name}` });
+const jsonBodyOf = (schema: object) => ({
   description: ANY_STRING,
-  content: { [JSON_MEDIA_TYPE]: { schema: { $ref: `${SCHEMA_REF}${name}` } } },
+  content: { [JSON_MEDIA_TYPE]: { schema } },
 });
-const TOKEN = jsonBodyOf(TokenResponse);
-const ERROR = jsonBodyOf(ErrorResponse);
+const TOKEN = jsonBodyOf(schemaOf(TokenResponse));
+const ERROR = jsonBodyOf(schemaOf(ErrorResponse));
+const TRANSPORT = jsonBodyOf(schemaOf(TransportResponse));
+const TRANSPORTS = jsonBodyOf({ type: 'array', items: schemaOf(TransportResponse) });
 const NO_BODY = { description: ANY_STRING };
 
 const AUTH_OPERATIONS = {
@@ -61,6 +83,53 @@ const AUTH_OPERATIONS = {
     responses: { [HttpStatus.NO_CONTENT]: NO_BODY },
   },
 } satisfies Record<AuthPath, unknown>;
+
+const TRANSPORTS_PATH = `${API_ROOT}/${TRANSPORTS_ROUTE}`;
+// OpenAPI writes a path parameter in braces, where the route writes `:id`.
+const TRANSPORT_PATH = `${TRANSPORTS_PATH}/{${TRANSPORT_ID_PARAM}}`;
+
+const filterParameter = (name: keyof ListTransportsQuery, values: object) =>
+  ({
+    name,
+    in: 'query',
+    required: false,
+    schema: { type: 'string', enum: Object.values(values) },
+  }) satisfies ParameterObject;
+
+const TRANSPORT_OPERATIONS = [
+  {
+    name: 'list',
+    path: TRANSPORTS_PATH,
+    method: 'get',
+    parameters: [filterParameter('status', TransportStatus), filterParameter('country', Country)],
+    requestBody: undefined,
+    responses: {
+      [HttpStatus.OK]: TRANSPORTS,
+      [HttpStatus.BAD_REQUEST]: ERROR,
+      [HttpStatus.UNAUTHORIZED]: ERROR,
+      [HttpStatus.FORBIDDEN]: ERROR,
+    },
+  },
+  {
+    name: 'status update',
+    path: TRANSPORT_PATH,
+    method: 'patch',
+    parameters: [
+      { name: TRANSPORT_ID_PARAM, in: 'path', required: true, schema: { type: 'string' } },
+    ],
+    requestBody: {
+      required: true,
+      content: { [JSON_MEDIA_TYPE]: { schema: schemaOf(UpdateTransportStatusDto) } },
+    },
+    responses: {
+      [HttpStatus.OK]: TRANSPORT,
+      [HttpStatus.BAD_REQUEST]: ERROR,
+      [HttpStatus.UNAUTHORIZED]: ERROR,
+      [HttpStatus.FORBIDDEN]: ERROR,
+      [HttpStatus.NOT_FOUND]: ERROR,
+    },
+  },
+] as const;
 
 describe('openapi', () => {
   let app: NestExpressApplication;
@@ -93,6 +162,20 @@ describe('openapi', () => {
     expect(operation?.responses).toEqual(responses);
     expect(securitySchemesOf(document, operation)).toEqual(schemes);
   });
+
+  it.each(TRANSPORT_OPERATIONS)(
+    'documents both transport routes: $name',
+    async ({ path, method, parameters, requestBody, responses }) => {
+      const document = await readDocument();
+
+      const operation = document.paths[path]?.[method];
+      expect(operation).toMatchObject({ tags: [TRANSPORTS_ROUTE], summary: ANY_STRING });
+      expect(operation?.parameters).toEqual(parameters);
+      expect(operation?.requestBody).toEqual(requestBody);
+      expect(operation?.responses).toEqual(responses);
+      expect(securitySchemesOf(document, operation)).toEqual([BEARER_SCHEME]);
+    },
+  );
 
   it('declares the bearer and the refresh cookie security schemes', async () => {
     const { components } = await readDocument();
