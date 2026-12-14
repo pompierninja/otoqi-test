@@ -9,17 +9,29 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCookieAuth,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { SECOND_MS } from '../../common/constants/time.constants.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ERROR_MESSAGES } from '../../common/errors/error-messages.js';
-import { SECOND_MS } from '../../common/constants/time.constants.js';
+import { ErrorResponse } from '../../common/errors/error.response.js';
 import { AUTH_ROUTE, AuthPath, REFRESH_COOKIE } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
-import type { TokenResponse } from './dto/token.response.js';
+import { TokenResponse } from './dto/token.response.js';
 import type { IssuedSession } from './types/issued-session.js';
 
+@ApiTags(AUTH_ROUTE)
 @Controller(AUTH_ROUTE)
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
@@ -28,6 +40,11 @@ export class AuthController {
   @UseGuards(ThrottlerGuard)
   @Post(AuthPath.Login)
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Log in with an email and a password' })
+  @ApiOkResponse({ type: TokenResponse, description: 'Logged in, the refresh cookie set' })
+  @ApiBadRequestResponse({ type: ErrorResponse, description: 'A malformed or invalid body' })
+  @ApiUnauthorizedResponse({ type: ErrorResponse, description: ERROR_MESSAGES.invalidCredentials })
+  @ApiTooManyRequestsResponse({ type: ErrorResponse, description: ERROR_MESSAGES.tooManyRequests })
   async login(
     @Body() { email, password }: LoginDto,
     @Res({ passthrough: true }) response: Response,
@@ -43,6 +60,10 @@ export class AuthController {
   @Public()
   @Post(AuthPath.Refresh)
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Rotate the refresh cookie and issue a new access token' })
+  @ApiCookieAuth()
+  @ApiOkResponse({ type: TokenResponse, description: 'A new access token, the cookie rotated' })
+  @ApiUnauthorizedResponse({ type: ErrorResponse, description: ERROR_MESSAGES.unauthorized })
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -58,6 +79,9 @@ export class AuthController {
   @Public()
   @Post(AuthPath.Logout)
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'End the session and clear the refresh cookie' })
+  @ApiCookieAuth()
+  @ApiNoContentResponse({ description: 'Logged out, or there was no session to end' })
   async logout(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
