@@ -1,0 +1,11 @@
+export const API_BASE = '/api/v1';
+
+export const CONTENT_TYPE_HEADER = 'Content-Type';
+export const JSON_MEDIA_TYPE = 'application/json';
+
+// Named numbers, not an enum: they are compared with Response.status, a plain number.
+export const HttpStatus = {
+  NoContent: 204,
+  Forbidden: 403,
+  BadGateway: 502,
+} as const;
