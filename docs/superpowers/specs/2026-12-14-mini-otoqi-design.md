@@ -21,8 +21,8 @@ alternative it beat and its cost (§13).
 - `docker compose up --build` runs the whole stack with the two test accounts.
 - Delivered in small blocks, each reviewable and green on its own (§11).
 
-**Non-goals**: signup, password reset, pagination, search, i18n, push updates, dark mode, an admin
-UI; and everything in §15.
+**Non-goals**: signup, password reset, search, i18n, push updates, dark mode, an admin UI; and
+everything in §15.
 
 **Anti-goals** (failure even if it works): a mechanism for a case this demo will not meet; a class,
 file, folder or package with one speculative consumer; a wrapper that only forwards; a dependency for
@@ -221,11 +221,15 @@ api/
 │       │   └── guards/permissions.guard.ts
 │       └── transports/
 │           ├── transports.module.ts
-│           ├── transports.controller.ts
-│           ├── transports.service.ts
-│           └── dto/
-│               ├── list-transports.query.ts
-│               └── update-transport-status.dto.ts
+│           ├── transports.constants.ts     TRANSPORT_SELECT, SORT_FIELDS, ENUM_ORDERS, the page sizes, the cursor's encoding, the two headers
+│           ├── transports.controller.ts    the list's headers and next link; the status update
+│           ├── transports.service.ts       a page and its total in one snapshot; the status update
+│           ├── page-cursor.ts              formatCursor(), parseCursor(): the cursor's one format
+│           ├── dto/
+│           │   ├── list-transports.query.ts
+│           │   ├── transport.response.ts
+│           │   └── update-transport-status.dto.ts
+│           └── types/                      one per file: TransportField, TransportFilters, PagePosition, TransportPageQuery, TransportPage
 ├── vitest.config.ts, vitest.config.e2e.ts  unit and e2e runs
 └── test/                                   environment, Testcontainers setup, helpers (loginAs, signTestToken), types/, *.e2e-spec.ts
 ```
@@ -288,10 +292,18 @@ model Session {
 | `users.email` unique | the login lookup |
 | `sessions.id` primary key | the liveness read on every authenticated request; the refresh's compare-and-set |
 | `transports.id` primary key | the status update |
+| `transports (scheduled_at, id)` | the list in its default order, both ways: a page starts at its cursor, not at the table's start |
+| `transports (status, scheduled_at, id)` | the same under a status filter |
+| `transports (country, scheduled_at, id)` | the same under a country filter; with both filters, one index, the other filter read on its rows |
 
-No index on `status` or `country` (four values each, and the list returns the whole filtered array,
-so the planner reads the table either way), none on `sessions.user_id` (no request reads by user).
-Both arrive with the features that would read them (§15).
+`id` closes each one because it breaks ties in the list's order. The other sort columns have no
+index: a page sorted by one of them reads and sorts every matching row (§15). None on
+`sessions.user_id` either (no request reads by user); it arrives with the feature that would (§15).
+
+At the seed's 230 rows Postgres reads the table and sorts it whatever the indexes, the cheaper plan
+at that size; with `enable_seqscan = off` it reads the indexes, and on a million rows it picks them
+on its own: a page 200,000 rows deep under a status filter reads 52 index entries (0.15 ms), where
+`OFFSET` reads 200,051 (83 ms).
 
 ### 5.3 Migrations and seed
 
@@ -398,11 +410,30 @@ response carries `Cache-Control: no-store`.
 | `POST /auth/login` | public, throttled | 200 `{token, role, expires_in, permissions}` + cookie · 400 · 401 `Invalid credentials` · 429 |
 | `POST /auth/refresh` | refresh cookie | 200 same body + rotated cookie · 401 |
 | `POST /auth/logout` | refresh cookie | 204 |
-| `GET /transports?status=&country=` | `transports:read` | 200 `Transport[]` ordered by `scheduled_at, id` · 400 · 401 · 403 |
+| `GET /transports?status=&country=&sort=&order=&limit=&cursor=` | `transports:read` | 200 `Transport[]`, one page, with `X-Total-Count` and `Link` · 400 · 401 · 403 |
 | `PATCH /transports/:id` | `transports:update-status`, body exactly `{status}` | 200 `Transport` · 400 · 401 · 403 · 404 `Transport not found` |
 
 - `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })`: an unknown
   field or query parameter is a 400, never dropped silently.
+- The list answers one page, keyset-paged (D12). Its parameters are all optional and combinable:
+  - `status`, `country`: the brief's filters;
+  - `sort`: one of the eight fields (`SORT_FIELDS`), default `scheduled_at`; `order`: `asc` or
+    `desc`, default `asc`. `id` breaks ties, in the same direction. Text sorts by the database's
+    `en_US.utf8` collation, an enum in its declared order (`Start`, `inGoing`, `Finish`, `atRisk`;
+    `FR`, `DE`, `IT`, `ES`);
+  - `limit`: an integer from 1 to `MAX_PAGE_SIZE` (100), default `DEFAULT_PAGE_SIZE` (50);
+  - `cursor`: opaque, copied from the `Link` header.
+- The body is the page, still the brief's array. `X-Total-Count` gives the rows matching the
+  filters, the same on every page. `Link: </api/v1/transports?…&cursor=…>; rel="next"` (RFC 8288)
+  comes only when another page follows: the request's own path and query with the next cursor,
+  root-relative, so a `Host` header never reaches a link.
+- The cursor is base64url JSON of the last row's sort value and id, and the next page starts
+  strictly after that position. It is a position, not a pointer: a row that changed status, left
+  the filter or was deleted moves nothing, and a cursor whose row is gone still continues. A cursor
+  that does not read as a position in the requested sort (cut, forged, or made for another sort)
+  answers `400 Invalid cursor`.
+- The count and the page are read in one repeatable-read transaction: one snapshot, so the total
+  and the page agree even when a status changes between the two reads.
 - `PATCH` is one `update` on the primary key with an explicit `select`; Prisma's `P2025` (no such
   row) becomes `null` in the service, the controller's 404. The current status again is a 200. Any
   status may follow any status: the brief defines no lifecycle. Two admins on one row: the last
@@ -495,12 +526,12 @@ Screens:
   icon), a full-width red pill button, the error under the form (`role="alert"`): 401 or 400 →
   "Invalid email or password."; 429 → "Too many attempts. Try again in a minute."; anything else →
   "Something went wrong. Please try again.". All copy in named constants.
-- **Transports**: top bar; title with the count; filter bar (status, country, reset); the table with
-  the brief's columns: Transport ID, Vehicle plate, Departure, Destination (two columns, as in the
-  brief's mock-up), Driver, Status, Scheduled (date, time and zone in the viewer's time zone,
-  formatted with `APP_LOCALE = 'en-GB'` so the zone reads `CEST`), Country. Sticky header, sortable
-  columns, horizontal scroll inside the card on narrow screens, a 16px page gutter. Loading, error
-  with retry, empty.
+- **Transports**: top bar; title with the total (`X-Total-Count`); filter bar (status, country,
+  reset); the table with the brief's columns: Transport ID, Vehicle plate, Departure, Destination
+  (two columns, as in the brief's mock-up), Driver, Status, Scheduled (date, time and zone in the
+  viewer's time zone, formatted with `APP_LOCALE = 'en-GB'` so the zone reads `CEST`), Country.
+  Sticky header, columns sorted by the API, Previous and Next under the table, horizontal scroll
+  inside the card on narrow screens, a 16px page gutter. Loading, error with retry, empty.
 
 CSS: `tokens.css` (colours, radii, spacing, type scale) and `base.css` global, one CSS Module per
 component, native controls styled to the tokens; `build.assetsInlineLimit: 0`, so no asset becomes a
@@ -548,7 +579,7 @@ web/
     │       │   ├── useTransports.ts
     │       │   └── useUpdateTransportStatus.ts
     │       ├── helpers/
-    │       │   ├── sortTransports.ts
+    │       │   ├── nextCursor.ts           the next page's cursor, read from the Link header
     │       │   ├── formatScheduledAt.ts    its Intl instance built once
     │       │   └── countryName.ts          its Intl instance built once
     │       ├── types/                      Transport, TransportStatus, Country (contract mirrors), SortKey, Tone
@@ -582,12 +613,17 @@ web/
 
 ### 6.4 List and update
 
-- Filters: two native selects → `transportKeys.list({ status, country })` →
-  `GET /api/v1/transports?…`; "All" leaves the parameter out. Filtering stays server-side (the
-  contract); `placeholderData: keepPreviousData` keeps the table steady; `refetchInterval` of 30 s
-  keeps the list current for ops monitoring; queries retry only on a network error or a 5xx.
-- Sort: client-side, every column, `aria-sort`, `Intl.Collator` for accented names; default the
-  server's order.
+- Filters, sort and pages are the API's (§5.5); the page never sorts or slices rows itself. Two
+  native selects set `status` and `country` ("All" leaves the parameter out), a column header sets
+  `sort` and `order` (`aria-sort` on it), and the query →
+  `transportKeys.list({ status, country, sort, order, cursor })` → `GET /api/v1/transports?…`.
+  A new filter or sort starts again from the first page.
+- Pages: Next sends the cursor of the `Link` header; Previous goes back to the cursor before it,
+  which the page keeps, since the API links forward only. The title shows `X-Total-Count`, so the
+  list call reads the response's headers as well as its body.
+- `placeholderData: keepPreviousData` keeps the table steady between pages; `refetchInterval` of
+  30 s refreshes the page on screen for ops monitoring; queries retry only on a network error or a
+  5xx.
 - Update: `useCan(Permission.TransportsUpdateStatus)` shows a `StatusSelect`, otherwise the badge.
   The mutation's `onSuccess` returns the `invalidateQueries` promise, so it stays pending until the
   list has refetched: no reload, the server stays the source of truth, and the cell never flashes the
@@ -603,7 +639,7 @@ web/
 | `useSession(): Session \| null` | `App`: login or shell, and the role it passes down |
 | `useLogin()`, `useLogout()` | `LoginPage`, the top bar's "Log out" |
 | `useCan(permission): boolean` | the row's status cell: `StatusSelect` or `StatusBadge`, no role named |
-| `transportKeys.all`, `transportKeys.list(filters)` | `useTransports` reads `list`, the mutation invalidates `all` |
+| `transportKeys.all`, `transportKeys.list(query)` | `useTransports` reads `list`, the mutation invalidates `all` |
 | `authorizedFetch<T>(path, init?)` | `transportsApi.list`, `transportsApi.updateStatus` |
 | `http<T>(path, init?)`, `ApiError` | `authApi`, `authorizedFetch` |
 | `formatScheduledAt(iso)`, `countryName(code)` | the table cells, the country filter |
@@ -687,8 +723,8 @@ What runs is what gets tested; the cases are §14's.
 
 | Level | Where | Tools |
 |---|---|---|
-| API unit | co-located `*.spec.ts` | Vitest, for the pure functions: the environment check, `permissionsOf`, the CSV parsing |
-| API e2e | `api/test/` | Vitest, supertest, Testcontainers Postgres migrated and seeded |
+| API unit | co-located `*.spec.ts` | Vitest, for the pure functions: the environment check, `permissionsOf`, the CSV parsing, the page cursor |
+| API e2e | `api/test/` | Vitest, supertest, Testcontainers Postgres (the compose image) migrated and seeded |
 | Web | `src/**/*.test.tsx` | Vitest, Testing Library, MSW |
 | Flows | `web/e2e/` | Playwright (Chromium) on the compose stack |
 
@@ -711,7 +747,7 @@ docker compose up --build        # db → release → api → web, then open htt
 
 | Service | Role |
 |---|---|
-| `db` | `postgres:17-alpine` on `127.0.0.1:5434` (off the default port); healthcheck `pg_isready -h 127.0.0.1` with a `start_period` (the image's first-boot server listens on the Unix socket only) |
+| `db` | `postgres:17-trixie` on `127.0.0.1:5434` (off the default port): Debian, whose glibc sorts text by `en_US.utf8` as Cloud SQL does, where Alpine's musl sorts bytes; healthcheck `pg_isready -h 127.0.0.1` with a `start_period` (the image's first-boot server listens on the Unix socket only) |
 | `release` | API image: `prisma migrate deploy`, then the seed; starts once `db` is healthy |
 | `api` | API image on 3000, starts once `release` completed successfully |
 | `web` | built SPA served by `vite preview` on 8080, `API_PROXY_TARGET=http://api:3000` |
@@ -825,9 +861,10 @@ PORT=3000
 | 5 | Authentication | login (argon2id, throttle), sessions (rotation, reuse, revocation), `AuthGuard`, refresh, logout, cookie, tests |
 | 5b | API reference | `@nestjs/swagger`, `setupOpenApi`, `ErrorResponse`, the auth routes documented, the document's e2e test |
 | 6 | Transports API | list with filters, status update, the contract e2e suite |
+| 6b | Pagination | keyset cursor, server-side sort, `X-Total-Count` and `Link`, the list's indexes, Postgres on Debian |
 | 7 | Web skeleton | Vite, tokens, fonts, `shared/ui`, `shared/api`, Vitest + MSW, proxy, web checks in CI |
 | 8 | Web auth | session store, refresh, `authorizedFetch`, `useCan`, boot restore, login page, tests |
-| 9 | Web transports | page, filters, sortable table, badges, permission-gated select and mutation, tests |
+| 9 | Web transports | page, filters, sort and pages from the API, badges, permission-gated select and mutation, tests |
 | 9b | Polish | `Alert`, `Spinner`, `EmptyState`, skeleton rows, the session-ended notice, the row's confirmation, motion, responsive and accessibility pass, screenshots (§6.5) |
 | 10 | Full stack locally | compose `api` + `web`, Playwright flows in CI |
 | 11 | Infrastructure | Terraform, `terraform fmt` and `validate` in CI, `netlify.toml` |
@@ -914,9 +951,21 @@ Netlify the address is the edge's, so browser users of one edge share a budget (
 **D11. `/api/v1` through Nest versioning.** One path from browser to container; a breaking change
 gets `v2` beside `v1`. Cost: the submitted API URL includes the prefix.
 
-**D12. Server-side filters, client-side sort, no pagination.** The contract returns the whole array;
-230 rows sort instantly. Cost: past a few thousand rows, keyset pagination and server sort, a new
-response shape, so `/api/v2/transports`.
+**D12. Keyset pagination and server-side sort, the body still the brief's array.** A list call costs
+what its page costs, whatever the table holds. `GET /transports` answers one page in the requested
+`sort` and `order`; `X-Total-Count` gives the filtered total and an RFC 8288 `Link` the next page,
+so the body stays the array the brief specifies. The cursor is the last row's position, its sort
+value and its id: the next page starts strictly after it, read from an index on `(scheduled_at, id)`
+and on each filter with it, so a deep page costs what the first does, and a status changed by a
+colleague never shifts the pages after it. Beat: `OFFSET` (reads and drops every row before the
+page, and a row that leaves the filter shifts every later page by one, so a row is skipped or shown
+twice); Prisma's own `cursor` (it re-reads its row, so a row that left the filter costs the next
+page a row and a deleted one ends the list, and its `OR` condition makes Postgres 17 walk the index
+from its start as `OFFSET` does: 52 ms for a page 200,000 rows deep, against 0.15 ms); a
+`{ data, total, next }` envelope (it breaks the brief's array); the whole array (fine at 230 rows,
+not as the history grows). Cost: no jump to page N, so the web app pages with Previous and Next; a
+client that ignores the headers sees the first 50 rows only; the exact total counts every matching
+row, and a sort on a column without an index reads every matching row (§15).
 
 **D13. React SPA with Vite, feature folders, TanStack Query, CSS Modules.** Two screens; server state
 is the only hard state, and TanStack Query handles its caching, races and refetches. Beat: Next.js (a
@@ -952,7 +1001,13 @@ The only list; each one is tested.
   revokes the session and its access token; logout ends both; past 12 h → 401; a demotion applies at
   the next refresh.
 - **List**: each filter and both combined; an invalid value (`?status=atrisk`) or an unknown
-  parameter → 400; no match → `200 []`.
+  parameter → 400; no match → `200 []`, a zero total and no `Link`.
+- **Pages**: following the `Link` headers walks every row once, in the requested order, ties
+  across a page boundary included, filters kept; the last page has no `Link`; every field sorts
+  both ways, accented names as a reader expects; the row a cursor ends on can change status, leave
+  the filter or be deleted, and the next page still starts right after it; a `Link` never names
+  the request's `Host`; a limit outside 1 to 100, an unknown sort or order → 400; a malformed,
+  forged, cut or other sort's cursor → `400 Invalid cursor`.
 - **Update**: unknown id → 404; an invalid status or an extra field → 400; the row updates in the
   list without a reload.
 - **Data**: a redeploy keeps an admin's status change.
@@ -977,7 +1032,8 @@ Named on purpose; the README carries this list as is.
 | Fetch Metadata checks | no form-encoded endpoint exists, and `SameSite=Strict` with JSON-only bodies already closes CSRF | add them with the first form endpoint |
 | Revocation at scale | one primary-key read per request is cheap here | a Redis or Memorystore set of revoked session ids in front of it |
 | A base image pinned by digest | rebuilds should pick up Node's patches without a bot to move the pin | digest pins kept current by Renovate |
-| Pagination and server-side sort | 230 rows | keyset pagination in `/api/v2`, with `(status, scheduled_at, id)` and `(country, scheduled_at, id)` indexes |
+| Indexes for the other sort columns | ops read the list by schedule, which is indexed; a page sorted by another column reads and sorts every matching row: instant at 230, 90 ms on a million | an index `(column, id)` per sort the web app offers, and one per filter with it |
+| A total that does not count | the count reads every matching row: instant at 230, 59 ms for 250,000 of a million | the planner's estimate, or "more than N" past a cap |
 | Push updates | a 30 s refetch suits a demo | server-sent events |
 | Concurrent admin edits | the last write wins | a version column, `If-Match`, 412 |
 | Other services verifying tokens | one service | asymmetric keys and a JWKS endpoint |

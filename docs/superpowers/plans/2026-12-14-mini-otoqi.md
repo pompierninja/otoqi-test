@@ -52,7 +52,7 @@ before its block; this plan only adds the decisions the design leaves open.
 |---|---|---|
 | `API_PREFIX`, `API_VERSION`, `API_ROOT`, `APP_OPTIONS` | `api/src/app.constants.ts` | `'api'`, `'1'`, `'/api/v1'`, `{ bodyParser: false }` |
 | `SECOND_MS`, `MINUTE_MS`, `HOUR_MS` | `api/src/common/constants/time.constants.ts` | `1000` and its multiples: every duration is written in these units |
-| `ERROR_MESSAGES` | `api/src/common/errors/error-messages.ts` | strings `invalidCredentials` ('Invalid credentials'), `unauthorized` ('Unauthorized'), `transportNotFound` ('Transport not found'), `tooManyRequests` ('Too many requests'), `internal` ('Internal server error'); and `forbidden(roles: readonly string[])`, which gives 'Forbidden — admin role required' for `['admin']`, the roles joined by ' or ' |
+| `ERROR_MESSAGES` | `api/src/common/errors/error-messages.ts` | strings `invalidCredentials` ('Invalid credentials'), `unauthorized` ('Unauthorized'), `transportNotFound` ('Transport not found'), `invalidCursor` ('Invalid cursor'), `tooManyRequests` ('Too many requests'), `internal` ('Internal server error'); and `forbidden(roles: readonly string[])`, which gives 'Forbidden — admin role required' for `['admin']`, the roles joined by ' or ' |
 | `DB_POOL_SIZE`, `SEED_POOL_SIZE` | `api/src/database/database.constants.ts` | `3`, `1` |
 | `ARGON2_OPTIONS` | `api/src/modules/auth/auth.constants.ts` | `{ type: argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 }` |
 | `ACCESS_TOKEN_TTL_SECONDS` | same | `3600` |
@@ -61,6 +61,8 @@ before its block; this plan only adds the decisions the design leaves open.
 | `REFRESH_COOKIE` | same | name `'__Secure-refresh_token'`; options `httpOnly: true, secure: true, sameSite: 'strict', path: '/api/v1/auth'` built from `API_ROOT` and `AUTH_ROUTE` |
 | `LOGIN_THROTTLE` | same | `{ name: 'login', ttl: MINUTE_MS, limit: 10 }` |
 | `AUTH_ROUTE`, `TRANSPORTS_ROUTE` | `auth.constants.ts`, `transports.constants.ts` | `'auth'`, `'transports'` |
+| `MIN_PAGE_SIZE`, `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` | `api/src/modules/transports/transports.constants.ts` | `1`, `50`, `100` |
+| `TOTAL_COUNT_HEADER`, `LINK_HEADER` | same | `'X-Total-Count'`, `'Link'` |
 | `Permission` | `api/src/modules/authorization/permission.enum.ts` | `TransportsRead = 'transports:read'`, `TransportsUpdateStatus = 'transports:update-status'` |
 | `IS_PUBLIC_KEY`, `PERMISSION_KEY` | next to their decorators | `'isPublic'`, `'permission'` |
 | `DOCS_PATH` | `api/src/app.constants.ts` | `'api/docs'` (Swagger UI; the document at `api/docs-json`) |
@@ -85,6 +87,8 @@ before its block; this plan only adds the decisions the design leaves open.
    Task 3.2.
 5. A 401 on the login form shows the credentials message and never triggers a refresh. Test in
    Task 8.1.
+6. The row a page ends on changes status, leaves the filter or is deleted before the next page is
+   read: the next page still starts right after it, no row skipped. Test in Task 6b.2.
 
 ---
 
@@ -495,6 +499,73 @@ Promise<Transport | null>` (`P2025` → `null`).
 - [ ] **Step 6:** README "API" gains both transport endpoints with `curl` examples; commit
   `docs: document the transport endpoints`.
 
+## Block 6b: Pagination (`feat/06b-pagination`)
+
+Added after block 6, when server-side pagination became functional, not optional. It reverses the
+design's first D12 (the whole array, sorted in the browser) and keeps the brief's body: an array.
+
+### Task 6b.1: Postgres on Debian
+
+**Files:** Modify `docker-compose.yml`, `api/test/global-setup.ts`.
+
+- [ ] **Step 1:** Check how each image sorts `Müller`, `Mueller`, `Muller`, `García`, `Garcia`:
+  `postgres:17-alpine` reports `en_US.utf8` but musl compares bytes, so `María López` sorts after
+  `Miguel Fernández`; Debian's glibc sorts by `en_US.utf8`, as Cloud SQL's default does.
+- [ ] **Step 2:** Compose and Testcontainers on `postgres:17-trixie` (the release pinned with the
+  major version: a new glibc can reorder text in existing indexes), a why comment in each. The e2e
+  suite passes. Commit `build(db): sort text in dev and tests as cloud sql does`.
+
+### Task 6b.2: Keyset pagination and server-side sort
+
+**Files:** Create `api/src/modules/transports/page-cursor.ts`, `page-cursor.spec.ts`,
+`types/transport-field.ts`, `types/page-position.ts`, `types/transport-page-query.ts`,
+`types/transport-page.ts`, `api/prisma/migrations/*_index_the_transport_list/`; modify
+`transports.constants.ts` (it now holds `TRANSPORT_SELECT`), `dto/list-transports.query.ts`,
+`transports.service.ts`, `transports.controller.ts`, `api/src/common/errors/error-messages.ts`,
+`api/prisma/schema.prisma`, `api/test/transports.e2e-spec.ts`, `api/test/openapi.e2e-spec.ts`.
+
+**Interfaces:**
+- `ListTransportsQuery` gains `sort: TransportField = DEFAULT_SORT` (`@IsIn(SORT_FIELDS)`, the keys
+  of `TRANSPORT_SELECT`), `order: Prisma.SortOrder = asc`, `limit: number = DEFAULT_PAGE_SIZE` (an
+  integer from `MIN_PAGE_SIZE` to `MAX_PAGE_SIZE`) and `cursor?: string`.
+- `TransportsService.list(query: TransportPageQuery): Promise<TransportPage>`: the filters, `sort`,
+  `order`, `limit` and `after?: PagePosition` in; `{ transports, total, hasNext }` out, from a count
+  and `limit + 1` rows in one repeatable-read `$transaction`.
+- `formatCursor(row: TransportResponse, sort: TransportField): string` and
+  `parseCursor(cursor: string, sort: TransportField): PagePosition | null`, where
+  `PagePosition = { value: string; id: string }`: base64url JSON, read back only when its value can
+  be one of the sorted field's (an instant as `toISOString()` writes it, an enum's own value).
+
+- [ ] **Step 1: Failing tests.** In `transports.e2e-spec.ts`, following the `Link` header rather
+  than rebuilding URLs: `returns the first page of 50 with the total and a next link` (both roles,
+  the eight fields); `walks every page once by following the links` (230 unique ids in the requested
+  order, by `scheduled_at`, by `status` descending and by `driver_name`, seven a page so ties fall
+  across boundaries); `sorts by every field both ways` (text compared with `Intl.Collator('en-US')`,
+  enums in their declared order); `keeps the filters across pages` (FR: 72 on every page);
+  `answers the last page without a next link`; `links the next page by its path, whatever the Host
+  header says`; `continues after the last row of a page once that row has left the list` (its
+  status changed, or it was deleted); `rejects a limit out of bounds, an unknown sort and a
+  malformed cursor with 400`; `rejects a cursor cut short or made for another sort with 400`. The
+  filter tests read every page. In `page-cursor.spec.ts`: a cursor reads back its row's position;
+  anything else is refused. In `openapi.e2e-spec.ts`: the six query parameters with their enums,
+  bounds and defaults, and both headers on the 200.
+- [ ] **Step 2:** FAIL.
+- [ ] **Step 3:** Implement per design §5.5 and D12. The page's `where` is the filters `AND` the
+  rows after the cursor: `sort >= value AND (sort > value OR id > cursor id)` (`<=`, `<` when
+  descending); the first bound repeats the `OR`'s, and is what lets Postgres start the index scan
+  at the cursor. Prisma compares an enum by equality only, so an enum's bounds are the `in` lists
+  of its values on each side. Not Prisma's own `cursor`: it re-reads its row, so `skip: 1` drops a
+  live row once the cursor's row has left the filter, a deleted row ends the list, and its `OR`
+  makes Postgres walk the index from its start. The controller sets `X-Total-Count`, and `Link`
+  from `request.originalUrl` with the cursor replaced, keeping its path and query only. The
+  indexes of design §5.2 through `prisma migrate dev --name index_the_transport_list`; `EXPLAIN`
+  on the seed (a sequential scan at 230 rows, the indexes with `enable_seqscan = off`) and on a
+  million rows (the indexes on their own).
+- [ ] **Step 4:** PASS. Commit `feat(transports): page and sort the list on the server`.
+- [ ] **Step 5:** Design (§1, §5.2, §5.5, §6.4, §14, §15, D12), this block, and the README (the
+  API table, a `curl -i` example, the Roadmap row); commit `docs: describe the paged transport
+  list`.
+
 ## Block 7: Web skeleton (`feat/07-web-skeleton`)
 
 ### Task 7.1: Application, design tokens and controls
@@ -580,20 +651,20 @@ Promise<Transport | null>` (`P2025` → `null`).
 
 **Files:** Create `web/src/features/transports/transports.constants.ts` (`APP_LOCALE`,
 `STATUS_TONE`); `types/transport.ts`, `types/transportStatus.ts`, `types/country.ts`,
-`types/sortKey.ts`, `types/tone.ts`; `helpers/sortTransports.ts`, `helpers/formatScheduledAt.ts`,
+`types/sortKey.ts`, `types/tone.ts`; `helpers/nextCursor.ts`, `helpers/formatScheduledAt.ts`,
 `helpers/countryName.ts`, each with its `.test.ts`.
 
 **Interfaces:** `Transport` (the eight wire fields), `TransportStatus`, `Country`;
-`SortKey = keyof Transport`, `sortTransports(rows: readonly Transport[], key: SortKey, direction:
-'asc' | 'desc'): Transport[]`; `formatScheduledAt(iso: string): string`, `countryName(code:
-Country): string`; `STATUS_TONE: Record<TransportStatus, Tone>`.
+`SortKey = keyof Transport` (the API's `sort`); `nextCursor(link: string | null): string | null`
+(the `cursor` of a `Link: <…>; rel="next"` header); `formatScheduledAt(iso: string): string`,
+`countryName(code: Country): string`; `STATUS_TONE: Record<TransportStatus, Tone>`. Rows are never
+sorted in the browser: the API sorts (design §6.4).
 
-- [ ] **Step 1: Failing tests:** `sorts by each column both ways`; `sorts accented names as a reader
-  expects` (Müller, García); `keeps the server's order for equal keys`; `formats a UTC instant in the
-  viewer's zone with its abbreviation` (run with `TZ=Europe/Paris`: `2025-05-18T08:00:00Z` contains
-  `10:00` and `CEST`); `names a country` (`FR` → `France`).
+- [ ] **Step 1: Failing tests:** `reads the cursor of a next link`; `finds none without a link`;
+  `formats a UTC instant in the viewer's zone with its abbreviation` (run with `TZ=Europe/Paris`:
+  `2025-05-18T08:00:00Z` contains `10:00` and `CEST`); `names a country` (`FR` → `France`).
 - [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. Commit
-  `feat(web): sort and format transports`.
+  `feat(web): format transports and read the next page`.
 
 ### Task 9.2: Page
 
@@ -603,17 +674,21 @@ Country): string`; `STATUS_TONE: Record<TransportStatus, Tone>`.
 `components/TransportsPage.test.tsx`, `transports.copy.ts`; modify `AppShell.tsx` and
 `web/src/test/renderWithProviders.tsx` (a session with the given permissions).
 
-**Interfaces:** `transportsApi.list(filters): Promise<Transport[]>`,
+**Interfaces:** `transportsApi.list(query): Promise<TransportPage>`, where `query` is the
+filters, `sort`, `order` and `cursor`, and `TransportPage` the rows with `total` (`X-Total-Count`)
+and `nextCursor` (from `Link`): the list call reads the response's headers, not only its JSON;
 `transportsApi.updateStatus(id, status): Promise<Transport>`; `transportKeys.all`,
-`transportKeys.list(filters)`; `useTransports(filters)`; `useUpdateTransportStatus()`.
+`transportKeys.list(query)`; `useTransports(query)`; `useUpdateTransportStatus()`.
 
 - [ ] **Step 1: Failing tests** (MSW, `renderWithProviders` with a session): `shows the brief's
-  columns`; `sends the chosen filters and leaves "All" out`; `shows badges and no select to a
-  viewer`; `lets an admin change a status and shows it after the refetch` (PATCH body `{ status }`,
-  then the list's new value); `says why on the row when the update fails`; `shows the empty state`;
-  `shows the error state with a retry`.
+  columns`; `sends the chosen filters and leaves "All" out`; `sends the clicked column's sort and
+  order, and marks it with aria-sort`; `shows the total from X-Total-Count`; `pages forward with the
+  Link's cursor and back to the page before`; `starts again from the first page when a filter or
+  the sort changes`; `shows badges and no select to a viewer`; `lets an admin change a status and
+  shows it after the refetch` (PATCH body `{ status }`, then the list's new value); `says why on the
+  row when the update fails`; `shows the empty state`; `shows the error state with a retry`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement per design §6.1 and §6.4. **Step 4:** PASS. Commit
-  `feat(web): list, filter, sort and update transports`.
+  `feat(web): list, filter, sort, page and update transports`.
 
 ## Block 9b: Polish (`feat/09b-polish`)
 
