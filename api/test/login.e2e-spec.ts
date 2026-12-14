@@ -7,7 +7,6 @@ import { API_ROOT } from '../src/app.constants.js';
 import { SECOND_MS } from '../src/common/constants/time.constants.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { DEMO_USERS } from '../src/database/demo-users.js';
 import { Role } from '../src/generated/prisma/enums.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -20,6 +19,7 @@ import {
   SESSION_TTL_MS,
 } from '../src/modules/auth/auth.constants.js';
 import { permissionsOf } from '../src/modules/authorization/role-permissions.js';
+import { DEMO_USERS } from '../src/seed/demo-users.js';
 import { createTestApp } from './app.factory.js';
 import {
   demoCredentials,

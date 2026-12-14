@@ -45,8 +45,9 @@ These hold for every block and are what a review checks first.
 - The tree says what the app does: Nest modules with `dto/`, `guards/`, `decorators/`; React
   `app/`, `features/`, `shared/`; one folder per kind of thing the app has, none empty.
 - Dependencies point one way: features → shared (web), feature modules → common and database (API);
-  `authorization` never imports `auth`. The one allowed edge between web features: transports uses
-  auth's `authorizedFetch` and `useCan`.
+  `authorization` never imports `auth`. The seed is an entry, like `main.ts`: it reads the modules
+  (the argon2 options) and the database's connection URL, and nothing in `src/` reads it. The one
+  allowed edge between web features: transports uses auth's `authorizedFetch` and `useCan`.
 - Two concerns that change for different reasons live apart (authentication and authorization,
   credentials and sessions, the HTTP client and auth).
 - One job per file, so files stay small. A type or an interface lives in its own file, in its
@@ -309,15 +310,18 @@ on its own: a page 200,000 rows deep under a status filter reads 52 index entrie
 
 - `prisma migrate dev` generates each migration as SQL, reviewed and committed;
   `prisma migrate deploy` applies them, never at app boot.
-- `src/database/seed.ts` loads the two demo accounts (the brief publishes their passwords; the seed
+- `src/seed/seed.ts` loads the two demo accounts (the brief publishes their passwords; the seed
   hashes them with `ARGON2_OPTIONS`) and the 230 transports, with
   `createMany({ skipDuplicates: true })` (`INSERT … ON CONFLICT DO NOTHING`): idempotent, it never
   overwrites an admin's change.
 - The CSV is ours and committed, not a trust boundary: lines split on `/\r?\n/`, empty lines
   skipped, eight fields per line or the seed stops. The enum types and the primary key reject bad
   values and duplicates in the database itself.
-- The release job runs `prisma migrate deploy`, then `node dist/database/seed.main.js`. Compose, the
+- The release job runs `prisma migrate deploy`, then `node dist/seed/seed.main.js`. Compose, the
   e2e suite and prod take the same path.
+- The seed lives in `src/seed/`, apart from `src/database/`, which holds the connection alone: the
+  seed reads `auth`'s argon2 options, and the database module, which every feature module reads,
+  must not.
 
 ### 5.4 Authentication
 

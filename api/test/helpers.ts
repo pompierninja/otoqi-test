@@ -6,7 +6,6 @@ import { hash } from 'argon2';
 import request, { type Response, type Test } from 'supertest';
 import { onTestFinished } from 'vitest';
 import { API_ROOT } from '../src/app.constants.js';
-import { DEMO_USERS } from '../src/database/demo-users.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import type { Role } from '../src/generated/prisma/enums.js';
 import {
@@ -21,6 +20,7 @@ import {
 import type { TokenResponse } from '../src/modules/auth/dto/token.response.js';
 import type { AccessTokenClaims } from '../src/modules/auth/types/access-token-claims.js';
 import type { RefreshToken } from '../src/modules/auth/types/refresh-token.js';
+import { DEMO_USERS } from '../src/seed/demo-users.js';
 import type { Credentials } from './types/credentials.js';
 import type { NewUser } from './types/new-user.js';
 import type { SetCookie } from './types/set-cookie.js';

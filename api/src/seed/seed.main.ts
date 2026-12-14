@@ -1,9 +1,11 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { databaseUrlFromEnvironment } from '../database/database-url.js';
 import { PrismaClient } from '../generated/prisma/client.js';
-import { SEED_POOL_SIZE } from './database.constants.js';
-import { databaseUrlFromEnvironment } from './database-url.js';
 import { seedDatabase } from './seed.js';
+
+// The release job runs beside the API's 18 connections, and the seed sends one statement at a time.
+const SEED_POOL_SIZE = 1;
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({

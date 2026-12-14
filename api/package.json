@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.config.e2e.ts",
-    "release": "prisma migrate deploy && node dist/database/seed.main.js"
+    "release": "prisma migrate deploy && node dist/seed/seed.main.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
