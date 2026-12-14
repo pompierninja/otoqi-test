@@ -262,6 +262,20 @@ Open <http://localhost:5173> in Chrome or Firefox and sign in with one of the br
 A browser profile holds one signed-in user, so use a private window for the second account. Safari
 does not keep a `Secure` cookie on `http://localhost`, so a reload there signs you out.
 
+Signed in, you land on the transport list, its total in the title:
+
+- **Filter** by status and country; "Reset" clears both.
+- **Sort** by any column, both ways, from its header. The API sorts, and the list starts in
+  scheduled order.
+- **Page** through it fifty transports at a time, with Previous and Next. A new filter or sort
+  starts again from the first page.
+- **Dates** show in your own time zone, with its abbreviation: `18 May 2025, 10:00 CEST` in Paris.
+- **Statuses:** the viewer sees a coloured badge. The admin gets a select instead, and a change
+  shows on its row once the API has saved it and the list has been read again; a failed change
+  says why on the row.
+- **Freshness:** the list is read again every 30 seconds, so a second window sees a change
+  without a reload.
+
 <details>
 <summary><b>Changing the schema</b></summary>
 
@@ -300,7 +314,8 @@ npm test            # Vitest in jsdom: Testing Library drives the pages, MSW sta
 npm run build       # the static bundle, in dist/
 ```
 
-CI runs the same four commands in a second job.
+The tests run in the Europe/Paris time zone, whatever the machine's, so the dates they check read
+the same everywhere. CI runs the same four commands in a second job.
 
 In `infra/`, with Terraform 1.15:
 
@@ -516,7 +531,8 @@ api/                     NestJS API
 web/                     React app (blocks 7 to 9)
 └── src/
     ├── app/             the root: restores the session at boot, then the login page or the shell
-    ├── features/        one folder per feature: auth (sign-in, the session in memory, its refresh)
+    ├── features/        one folder per feature: auth (sign-in, the session in memory, its refresh),
+    │                    transports (the list, its filters, sort and pages, the status select)
     ├── shared/          what no feature owns: the HTTP client, the controls, the design tokens
     └── test/            the Vitest setup and the MSW server
 infra/                   Terraform: Cloud Run, Cloud SQL, secrets, registry, keyless CI
@@ -543,7 +559,7 @@ Built in sixteen blocks, one pull request each, every one reviewed before it is 
 | ✅ | 6b | Pagination: keyset cursor, server-side sort, total and next link |
 | ✅ | 7 | Web skeleton: OTOQI's look, controls, HTTP client |
 | ✅ | 8 | Web auth: session, refresh, sign-in |
-| ⏳ | 9 | Web transports: list, filters, status update |
+| ✅ | 9 | Web transports: list, filters, sort, pages, status update |
 | ⏳ | 9b | Polish: feedback states, motion, responsive, accessibility |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
 | ✅ | 11 | Infrastructure: Terraform for Cloud Run, Cloud SQL and secrets |
