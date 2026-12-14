@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { REFRESH_SECRET_BYTES, REFRESH_SECRET_ENCODING, SESSION_TTL_MS } from './auth.constants.js';
+import type { Account } from './types/account.js';
 import type { RotatedSecret } from './types/rotated-secret.js';
 import type { SessionSecret } from './types/session-secret.js';
 
@@ -25,12 +26,12 @@ export class SessionsService {
     return { sessionId: id, secret, expiresAt };
   }
 
-  async isLive(sessionId: string): Promise<boolean> {
-    const session = await this.prisma.session.findUnique({
-      where: { id: sessionId, ...liveAt(new Date()) },
-      select: { id: true },
+  // Read from the user's side: one statement, where a nested select from the session sends two.
+  liveUser(sessionId: string): Promise<Account | null> {
+    return this.prisma.user.findFirst({
+      where: { sessions: { some: { id: sessionId, ...liveAt(new Date()) } } },
+      select: { id: true, role: true },
     });
-    return session !== null;
   }
 
   async rotate(sessionId: string, secret: string): Promise<RotatedSecret | null> {

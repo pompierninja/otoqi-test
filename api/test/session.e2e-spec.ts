@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { HttpStatus, Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { hash } from 'argon2';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { API_ROOT } from '../src/app.constants.js';
 import { SECOND_MS } from '../src/common/constants/time.constants.js';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
@@ -11,7 +10,6 @@ import { PrismaService } from '../src/database/prisma.service.js';
 import { Role } from '../src/generated/prisma/enums.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
-  ARGON2_OPTIONS,
   AUTH_ROUTE,
   AuthPath,
   REFRESH_COOKIE,
@@ -26,9 +24,9 @@ import {
   authPath,
   claimsOf,
   loginAs,
-  loginWith,
   refreshCookieSetBy,
   refreshTokenOf,
+  signInNewUser,
   tokenOf,
 } from './helpers.js';
 
@@ -178,20 +176,8 @@ describe('session', () => {
   });
 
   it('puts a changed role in the next refreshed token', async () => {
-    const credentials = { email: `${randomUUID()}@otoqi.test`, password: randomUUID() };
-    const { id } = await prisma.user.create({
-      data: {
-        email: credentials.email,
-        password_hash: await hash(credentials.password, ARGON2_OPTIONS),
-        role: Role.admin,
-      },
-      select: { id: true },
-    });
-    onTestFinished(async () => {
-      await prisma.user.delete({ where: { id } });
-    });
-    const admin = await loginWith(app, credentials);
-    await prisma.user.update({ where: { id }, data: { role: Role.viewer } });
+    const admin = await signInNewUser(app, Role.admin);
+    await prisma.user.update({ where: { id: admin.id }, data: { role: Role.viewer } });
 
     const response = await refresh(admin.cookie);
 

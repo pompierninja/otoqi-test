@@ -352,8 +352,8 @@ Follows OWASP's Password Storage, Authentication and Session Management cheat sh
 1. A cookie that does not parse as `<sid>.<secret>` → 401.
 2. One compare-and-set rotates it: `updateManyAndReturn` (one `UPDATE … RETURNING`) where `id = sid`,
    `refresh_hash = hash(secret)`, not revoked and not expired, setting the next secret's hash. One row updated → a new cookie and a new
-   access token signed with the user's current role, read from the database: a demotion applies at
-   the next refresh.
+   access token signed with the user's current role, read from the database, so the claim a client
+   reads stays current.
 3. No row updated → the session is revoked if it is still live. If that revocation changed a row,
    the secret was a rotated one coming back: the client or a thief holds a copy, and a warning is
    logged (session and user ids, never a secret). Either way, 401.
@@ -366,10 +366,13 @@ whose current secret matches is revoked, the cookie cleared, 204.
 
 **Guards**, both global, registered in this order (Nest runs global guards in registration order):
 1. `AuthGuard`: `@Public()` passes. Otherwise `Authorization: Bearer <jwt>` (scheme
-   case-insensitive), verified with HS256 pinned, then its `sid` session read by primary key: it must
-   exist, be unrevoked and unexpired. `request.user = { id, sessionId, role }` from the token's
-   claims, as the brief specifies them. Anything else → `401 { "error": "Unauthorized" }`. Never
-   read from the query string or a cookie.
+   case-insensitive), verified with HS256 pinned, then its `sid` session read by primary key with
+   its user, in one statement: the session must exist, be unrevoked and unexpired.
+   `request.user = { id, sessionId, role }`, the id and the role read from that user, so a demotion
+   applies at the next request. The token's `user_id` and `role` are the brief's claims and
+   informative only: the guard trusts the token for its session, and the database for who and which
+   role. Anything else → `401 { "error": "Unauthorized" }`. Never read from the query string or a
+   cookie.
 2. `PermissionsGuard`: `@Public()` passes. No identity, no `@RequirePermission()` on the route, or a
    permission `permissionsOf(role)` does not include → `403` with
    `ERROR_MESSAGES.forbidden(rolesGranting(permission))`, which names the roles the matrix allows:
@@ -781,7 +784,7 @@ filters), and every change answers a moment a user lives through.
 | Online guessing, CPU exhaustion | 10 login attempts per minute per client address and account; a client that changes the email at every attempt is bounded by the instances alone (D10) |
 | Forged or expired access token | HS256 pinned, 256-bit secret, `exp` enforced, 1 h |
 | Stolen token | both credentials bound to a revocable session; a replayed refresh secret ends it |
-| Demoted user | the role is re-read from the database at every refresh, so within the hour |
+| Demoted user | the guard reads the role from the database with the session, so a demotion applies at the next request |
 | XSS | React escaping, no `dangerouslySetInnerHTML`, a `'self'`-only CSP (styles also admit, by its hash, the one stylesheet React Aria injects); the refresh token is httpOnly, so a script can use it while it runs but never carry it away |
 | CSRF, login CSRF | `SameSite=Strict`, JSON-only bodies, no CORS, no `Set-Cookie` on a request that sent no cookie |
 | Token responses cached | `Cache-Control: no-store` on every API response |
@@ -1002,13 +1005,17 @@ hashed with SHA-256 on purpose: 256 random bits leave nothing to guess.
 
 **D7. A JWT access token bound to a revocable session.** The brief fixes the JWT, its claims and its
 lifetime; HS256 with one secret suits one service that signs and verifies. The `sid` claim ties the
-token to its session, and one primary-key read per request checks it, so a logout, a replayed
-refresh secret or an incident revocation stops a stolen token at its next request instead of an hour
-later. The token says who you are and what you may do; the session says whether it still counts.
-Beat: a purely stateless token (a stolen copy lives up to an hour);
+token to its session, and one statement per request reads that session by primary key with its
+user, so a logout, a replayed refresh secret or an incident revocation stops a stolen token at its
+next request instead of an hour later, and a demotion takes effect there too. The token says which
+session it belongs to; its `user_id` and `role` claims are the brief's and informative (the web app
+reads the role from the login body). The guard's live read is authoritative: the session says
+whether the token still counts, its user who you are and which role you hold now. Beat: a purely
+stateless token (a stolen copy lives up to an hour, a demoted admin keeps the role as long);
 a deny-list in Redis (a second datastore duplicating what the session row holds); RS256 or EdDSA
-(worth it once other services verify, through a JWKS endpoint). Cost: one indexed read per request,
-on a database every endpoint already queries; at scale, a cache of revoked sessions in front of it.
+(worth it once other services verify, through a JWKS endpoint). Cost: one statement per request,
+two primary-key lookups, on a database every endpoint already queries; at scale, a cache of revoked
+sessions and roles in front of it.
 
 **D8. The session is the refresh token's family.** The cookie is `<sid>.<secret>` (the
 selector/validator pattern), the session row holds the current secret's hash, and every refresh
@@ -1022,9 +1029,13 @@ ends the session, which fails safe to the login page (§15).
 **D9. Authentication and authorization apart; roles in data, permissions in a code matrix.**
 Authentication establishes who you are and changes with the credential mechanism; authorization
 decides what you may do and changes with the business. Routes and the web app check permissions,
-never role names: a new role or right is one line of the matrix. Beat: role names checked in routes
-and UI (every new role edits every check); `roles`, `permissions` and `role_permissions` tables
-(only for rights edited at runtime). Cost: changing the matrix needs a deploy.
+never role names: a new right is one line of the matrix; a new role is a migration (a value of the
+Postgres enum), its line in the matrix, and the web app's mirrored `Role` and its label. The role
+the guard authorizes is the user's in the database, read with the session on every request; the
+token's `role` claim is informative (D7). Beat: role names checked in routes and UI (every new role
+edits every check); `roles`, `permissions` and `role_permissions` tables (only for rights edited at
+runtime); authorizing on the token's claim (a demotion would wait for the next refresh, up to an
+hour). Cost: changing the matrix needs a deploy.
 
 **D10. Login throttle: 10 per minute per client address and account.** `@nestjs/throttler`,
 keyed by a small subclass of its guard (`LoginThrottlerGuard`) on the client address and the email,
@@ -1093,7 +1104,8 @@ The only list; each one is tested.
   → 403, even with an invalid body; a route without a permission → 403.
 - **Session**: a reload keeps the session; a refresh rotates the cookie; a stale refresh secret
   revokes the session and its access token; logout ends both; past 12 h → 401; a demotion applies at
-  the next refresh.
+  the next request, with the same token, and the next refreshed token carries the new role; a role a
+  token claims authorizes nothing.
 - **List**: each filter and both combined; an invalid value (`?status=atrisk`) or an unknown
   parameter → 400; no match → `200 []`, a zero total and no `Link`.
 - **Pages**: following the `Link` headers walks every row once, in the requested order, ties
@@ -1113,7 +1125,6 @@ Named on purpose; the README carries this list as is.
 | What | Why not now | What we would do |
 |---|---|---|
 | A grace window for a lost rotation response | a reload in the milliseconds after the commit is rare and fails safe, to the login page | a short reuse interval for a token whose successor was never used (Auth0, Okta) |
-| Instant demotion | the role travels in the JWT, as the brief specifies, and is re-read at each refresh (within the hour) | read the role with the session check |
 | Telling a failed refresh from an ended session | any failed refresh returns to the login page | a retry state for a 5xx or a network error |
 | The client's own address behind the proxy | through Netlify the address is the edge's, so the login budget is in effect per account: anyone can keep one account locked out of the web app a minute at a time, never the others | the client address from Netlify's signed proxy header, or per-account backoff in a shared store |
 | A per-client bound on argon2id's CPU | a client that changes the email at every attempt starts a new budget each time; three instances at most cap the cost | a looser second budget per address, or rate limiting at the edge (Cloud Armor) |

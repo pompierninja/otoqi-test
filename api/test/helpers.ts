@@ -1,12 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { HttpStatus } from '@nestjs/common';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { hash } from 'argon2';
 import request, { type Response, type Test } from 'supertest';
+import { onTestFinished } from 'vitest';
 import { API_ROOT } from '../src/app.constants.js';
 import { DEMO_USERS } from '../src/database/demo-users.js';
+import { PrismaService } from '../src/database/prisma.service.js';
 import type { Role } from '../src/generated/prisma/enums.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  ARGON2_OPTIONS,
   AUTH_ROUTE,
   AuthPath,
   JWT_ALGORITHM,
@@ -17,6 +22,7 @@ import type { TokenResponse } from '../src/modules/auth/dto/token.response.js';
 import type { AccessTokenClaims } from '../src/modules/auth/types/access-token-claims.js';
 import type { RefreshToken } from '../src/modules/auth/types/refresh-token.js';
 import type { Credentials } from './types/credentials.js';
+import type { NewUser } from './types/new-user.js';
 import type { SetCookie } from './types/set-cookie.js';
 import type { SignedIn } from './types/signed-in.js';
 
@@ -57,6 +63,24 @@ export function tokenOf(response: Response): string {
 
 export function loginAs(app: NestExpressApplication, role: Role): Promise<SignedIn> {
   return loginWith(app, demoCredentials(role));
+}
+
+// For a test that changes its user: the demo accounts stay as the other tests expect them.
+export async function signInNewUser(app: NestExpressApplication, role: Role): Promise<NewUser> {
+  const prisma = app.get(PrismaService);
+  const credentials = { email: `${randomUUID()}@otoqi.test`, password: randomUUID() };
+  const { id } = await prisma.user.create({
+    data: {
+      email: credentials.email,
+      password_hash: await hash(credentials.password, ARGON2_OPTIONS),
+      role,
+    },
+    select: { id: true },
+  });
+  onTestFinished(async () => {
+    await prisma.user.delete({ where: { id } });
+  });
+  return { id, ...(await loginWith(app, credentials)) };
 }
 
 export function demoCredentials(role: Role): Credentials {
