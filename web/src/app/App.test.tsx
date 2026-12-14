@@ -47,11 +47,11 @@ describe('App', () => {
     const loginAnswered = new Promise<void>((resolve) => {
       answerLogin = resolve;
     });
-    let sentCredentials: unknown;
+    const sentCredentials: unknown[] = [];
     server.use(
       mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)),
       mockHttp.post(LOGIN_URL, async ({ request }) => {
-        sentCredentials = await request.json();
+        sentCredentials.push(await request.json());
         await loginAnswered;
         return HttpResponse.json(ADMIN_SESSION);
       }),
@@ -63,11 +63,15 @@ describe('App', () => {
     await user.type(screen.getByLabelText(LOGIN_COPY.password), CREDENTIALS.password);
     await user.click(screen.getByRole('button', { name: LOGIN_COPY.submit }));
 
-    expect(screen.getByRole('button', { name: LOGIN_COPY.submitting })).toBeDisabled();
+    // It waits with the focus on it, and a second press sends nothing.
+    const submitting = screen.getByRole('button', { name: LOGIN_COPY.submitting });
+    expect(submitting).toHaveAttribute('aria-disabled', 'true');
+    expect(submitting).toHaveFocus();
+    await user.keyboard('{Enter}');
     answerLogin();
     expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
     expect(screen.getByText(ROLE_LABEL[Role.Admin])).toBeInTheDocument();
-    expect(sentCredentials).toEqual(CREDENTIALS);
+    expect(sentCredentials).toEqual([CREDENTIALS]);
   });
 
   it("clears the previous user's cached data at login", async () => {
@@ -147,6 +151,9 @@ describe('App', () => {
     await user.click(await screen.findByRole('button', { name: LOGOUT_COPY.logOut }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_ERRORS.generic);
-    expect(screen.getByRole('button', { name: LOGOUT_COPY.logOut })).toBeEnabled();
+    expect(screen.getByRole('button', { name: LOGOUT_COPY.logOut })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
   });
 });

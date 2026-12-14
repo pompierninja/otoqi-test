@@ -18,7 +18,7 @@
     opacity var(--duration-fast) var(--ease-out);
 }
 
-.button:disabled {
+.button[aria-disabled='true'] {
   opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
@@ -34,7 +34,7 @@
     transition-property: background-color, border-color, opacity, transform;
   }
 
-  .button:active:not(:disabled) {
+  .button:active:not([aria-disabled='true']) {
     transform: scale(var(--pressed-scale));
   }
 }
@@ -44,7 +44,7 @@
   color: var(--white);
 }
 
-.primary:hover:not(:disabled) {
+.primary:hover:not([aria-disabled='true']) {
   background: var(--red-700);
 }
 
@@ -54,7 +54,7 @@
 }
 
 /* As on otoqi.com: their palette has nothing darker than --grey-900. */
-.dark:hover:not(:disabled) {
+.dark:hover:not([aria-disabled='true']) {
   background: var(--grey-700);
 }
 
@@ -64,6 +64,6 @@
   color: var(--grey-900);
 }
 
-.outline:hover:not(:disabled) {
+.outline:hover:not([aria-disabled='true']) {
   background: var(--grey-50);
 }

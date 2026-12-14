@@ -196,7 +196,7 @@ describe('TransportsPage', () => {
 
     expect(await screen.findByRole('heading', { name: titleWithTotal(3) })).toBeVisible();
     expect(filterNamed(statusFilter)).toHaveValue(all);
-    expect(reset).toBeDisabled();
+    expect(reset).toHaveAttribute('aria-disabled', 'true');
 
     await chooseFilter(user, statusFilter, STATUS_LABEL[TransportStatus.AtRisk]);
     expect(await screen.findByRole('heading', { name: titleWithTotal(1) })).toBeVisible();
@@ -209,7 +209,7 @@ describe('TransportsPage', () => {
     await user.click(reset);
     expect(await screen.findByRole('heading', { name: titleWithTotal(3) })).toBeVisible();
     expect(filterNamed(countryFilter)).toHaveValue(all);
-    expect(reset).toBeDisabled();
+    expect(reset).toHaveAttribute('aria-disabled', 'true');
     await waitFor(() =>
       expect(sentQueries).toEqual([
         FIRST_PAGE_QUERY,
@@ -315,21 +315,22 @@ describe('TransportsPage', () => {
     const previous = screen.getByRole('button', { name: PAGINATION_COPY.previous });
 
     expect(screen.getByText(range(1, PAGE_SIZE))).toBeVisible();
-    expect(previous).toBeDisabled();
+    expect(previous).toHaveAttribute('aria-disabled', 'true');
 
     await user.click(next);
     expect(await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE))).toBeVisible();
-    await waitFor(() => expect(next).toBeEnabled());
+    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
     await user.click(next);
     expect(await screen.findByText(range(2 * PAGE_SIZE + 1, MANY_TRANSPORTS.length))).toBeVisible();
     await waitFor(() => expect(screen.getAllByRole('rowheader')).toHaveLength(LAST_PAGE_ROWS));
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
 
     await user.click(previous);
     expect(await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE))).toBeVisible();
     await user.click(previous);
     expect(await screen.findByText(range(1, PAGE_SIZE))).toBeVisible();
-    expect(previous).toBeDisabled();
+    expect(previous).toHaveAttribute('aria-disabled', 'true');
+    expect(previous).toHaveFocus();
     expect(sentQueries.slice(0, 3).map((query) => query[CURSOR_PARAM])).toEqual([
       undefined,
       String(PAGE_SIZE),
@@ -337,7 +338,7 @@ describe('TransportsPage', () => {
     ]);
   });
 
-  it('holds Next until the next page arrives', async () => {
+  it('holds Next, and the focus on it, until the next page arrives', async () => {
     let lists = 0;
     // The second page waits for the test's go, so the first one still shows meanwhile.
     let answerNextPage = (): void => undefined;
@@ -360,10 +361,15 @@ describe('TransportsPage', () => {
 
     await user.click(next);
 
-    expect(next).toBeDisabled();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).toHaveFocus();
+    // Pressed again while it waits, it asks for nothing more.
+    await user.keyboard('{Enter}');
     answerNextPage();
-    await waitFor(() => expect(next).toBeEnabled());
+    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
+    expect(next).toHaveFocus();
     expect(screen.getByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE))).toBeVisible();
+    expect(lists).toBe(2);
   });
 
   it('starts again from the first page when a filter or the sort changes', async () => {
@@ -377,7 +383,7 @@ describe('TransportsPage', () => {
     await chooseFilter(user, TRANSPORTS_COPY.countryFilter, countryName(FIRST.country));
     expect(await screen.findByText(range(1, PAGE_SIZE))).toBeVisible();
 
-    await waitFor(() => expect(next).toBeEnabled());
+    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
     await user.click(next);
     await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE));
     await user.click(screen.getByRole('button', { name: COLUMN_LABEL.driver_name }));
@@ -422,7 +428,7 @@ describe('TransportsPage', () => {
     const newStatus = TransportStatus.AtRisk;
     const transports = [...TRANSPORTS];
     let lists = 0;
-    let sentUpdate: unknown;
+    const sentUpdates: unknown[] = [];
     // The refetch waits for the test's go, so the row can be seen while it is still pending.
     let answerRefetch = (): void => undefined;
     const refetchAnswered = new Promise<void>((resolve) => {
@@ -438,7 +444,7 @@ describe('TransportsPage', () => {
         }
       }),
       mockHttp.patch(TRANSPORT_URL, async ({ request, params }) => {
-        sentUpdate = { id: params.id, body: await request.json() };
+        sentUpdates.push({ id: params.id, body: await request.json() });
         transports[0] = { ...FIRST, status: newStatus };
         return HttpResponse.json(transports[0]);
       }),
@@ -452,12 +458,17 @@ describe('TransportsPage', () => {
     await user.selectOptions(select, STATUS_LABEL[newStatus]);
 
     await waitFor(() => expect(lists).toBe(2));
-    expect(select).toBeDisabled();
+    expect(select).toHaveAttribute('aria-disabled', 'true');
+    expect(select).toHaveFocus();
+    expect(select).toHaveValue(newStatus);
+    // Changed again while it saves, it sends nothing and keeps the status asked for.
+    await user.selectOptions(select, STATUS_LABEL[TransportStatus.Finish]);
     expect(select).toHaveValue(newStatus);
     answerRefetch();
-    await waitFor(() => expect(select).toBeEnabled());
+    await waitFor(() => expect(select).toHaveAttribute('aria-disabled', 'false'));
+    expect(select).toHaveFocus();
     expect(select).toHaveValue(newStatus);
-    expect(sentUpdate).toEqual({ id: FIRST.id, body: { status: newStatus } });
+    expect(sentUpdates).toEqual([{ id: FIRST.id, body: { status: newStatus } }]);
   });
 
   it('says why on the row when the update fails', async () => {
@@ -478,7 +489,7 @@ describe('TransportsPage', () => {
     expect(await within(rowOf(FIRST.id)).findByRole('alert')).toHaveTextContent(
       STATUS_UPDATE_ERRORS.notFound,
     );
-    expect(select).toBeEnabled();
+    expect(select).toHaveAttribute('aria-disabled', 'false');
     expect(select).toHaveValue(FIRST.status);
   });
 
@@ -569,7 +580,10 @@ describe('TransportsPage', () => {
     renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(TRANSPORTS_COPY.loadError);
-    expect(screen.getByRole('button', { name: TRANSPORTS_COPY.retry })).toBeEnabled();
+    expect(screen.getByRole('button', { name: TRANSPORTS_COPY.retry })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
     expect(screen.queryByText(TRANSPORTS_COPY.empty)).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
