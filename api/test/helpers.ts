@@ -31,7 +31,7 @@ export const authPath = (path: AuthPath) => `${API_ROOT}/${AUTH_ROUTE}/${path}`;
 let clients = 0;
 
 // Documentation addresses (RFC 3849), one /64 each: the throttler counts an IPv6 client per /64.
-function nextClientAddress(): string {
+export function nextClientAddress(): string {
   clients += 1;
   return `2001:db8:${clients.toString(16)}::1`;
 }

@@ -336,8 +336,10 @@ Follows OWASP's Password Storage, Authentication and Session Management cheat sh
 | Revoked | with its session, at the next request | with its session |
 
 **Login** `POST /api/v1/auth/login`, public
-1. Throttled: 10 requests per minute per client address (`@nestjs/throttler`, default tracker,
-   `req.ip` behind `trust proxy` 1), then 429 with `ERROR_MESSAGES.tooManyRequests`.
+1. Throttled: 10 attempts per minute per client address and account (`@nestjs/throttler`;
+   `LoginThrottlerGuard` keys the budget on `req.ip`, behind `trust proxy` 1, and on the body's
+   email, normalised as the DTO normalises it, since guards run before validation), then 429 with
+   `Retry-After` and `ERROR_MESSAGES.tooManyRequests` (D10).
 2. DTO: email trimmed and lowercased in its `@Transform`, `IsEmail`; password non-empty, at most 256
    characters.
 3. User lookup, then `argon2.verify`. Unknown email: verify against a dummy hash computed at boot
@@ -452,6 +454,7 @@ response carries `Cache-Control: no-store`.
 | `@RequirePermission(permission)` (`SetMetadata`) | the transport routes; read by `PermissionsGuard` |
 | `permissionsOf(role): readonly Permission[]` | the login and refresh body, `PermissionsGuard` |
 | `rolesGranting(permission): Role[]` | `PermissionsGuard`'s 403 message, read from the same matrix |
+| `normalizeEmail(email): string` | the login DTO and `LoginThrottlerGuard`: a budget counts the account the login reads |
 | `databaseUrl(env): string` | `PrismaService` and `prisma.config.ts` (the CLI): the URL built once, credentials encoded, a socket host as `?host=` |
 | `request.user` typed by module augmentation | written by `AuthGuard`, read by `PermissionsGuard`, no casts |
 | `configureApp(app)` | `main.ts` and the e2e setup: the tests run the real app |
@@ -775,7 +778,7 @@ filters), and every change answers a moment a user lives through.
 |---|---|
 | Password database leak | argon2id at OWASP parameters; only hashes stored |
 | Account enumeration | same 401 body, comparable timing (dummy hash) |
-| Online guessing, CPU exhaustion | 10 login requests per minute per client address |
+| Online guessing, CPU exhaustion | 10 login attempts per minute per client address and account; a client that changes the email at every attempt is bounded by the instances alone (D10) |
 | Forged or expired access token | HS256 pinned, 256-bit secret, `exp` enforced, 1 h |
 | Stolen token | both credentials bound to a revocable session; a replayed refresh secret ends it |
 | Demoted user | the role is re-read from the database at every refresh, so within the hour |
@@ -1023,11 +1026,19 @@ never role names: a new role or right is one line of the matrix. Beat: role name
 and UI (every new role edits every check); `roles`, `permissions` and `role_permissions` tables
 (only for rights edited at runtime). Cost: changing the matrix needs a deploy.
 
-**D10. Login throttle: 10 per minute per client address.** `@nestjs/throttler` with its default
-tracker; one budget bounds both guessing and argon2id's CPU. Beat: a per-email lockout (anyone could
-lock the admin out during the demo); per-account counters in a shared store (consistent across
-instances, but infrastructure a demo does not need). Cost: counters live per instance; behind
-Netlify the address is the edge's, so browser users of one edge share a budget (§15).
+**D10. Login throttle: 10 per minute per client address and account.** `@nestjs/throttler`,
+keyed by a small subclass of its guard (`LoginThrottlerGuard`) on the client address and the email,
+normalised as the login reads it. Behind Netlify, `req.ip` is the edge's address, not the user's:
+keyed on the address alone, ten wrong passwords from anyone locked every browser user out. With the
+account in the key, a client spends only the budgets of the accounts it tries, and a direct client
+(curl to Cloud Run) keeps a budget of its own. Beat: the address alone (the shared lockout above);
+the email alone (any direct client could lock an account out for everyone); per-account counters in
+a shared store (consistent across instances, but infrastructure a demo does not need). Cost, the
+residual risk: through Netlify the address is still the edge's, so anyone can keep one account
+locked out of the web app, a minute at a time, for every user behind the same Netlify address; and
+the throttle no longer bounds argon2id's CPU per client, since a client that changes the email at
+every attempt starts a new budget each time, so only the three instances bound it. Counters live
+per instance (§15).
 
 **D11. `/api/v1` through Nest versioning.** One path from browser to container; a breaking change
 gets `v2` beside `v1`. Cost: the submitted API URL includes the prefix.
@@ -1075,7 +1086,9 @@ The only list; each one is tested.
 
 - **Login**: wrong password and unknown email give the same 401; a padded, mixed-case email logs in;
   a malformed or non-JSON body gives 400 (so a cross-site form cannot log anyone in); the 11th
-  request in a minute from one address gives 429.
+  attempt in a minute on one account from one address gives 429 with `Retry-After`, every spelling
+  of the email counting against its account, while the other accounts of that address still log
+  in.
 - **Access**: no token, wrong scheme, expired, forged, `alg: none`, HS512 → 401; a viewer's `PATCH`
   → 403, even with an invalid body; a route without a permission → 403.
 - **Session**: a reload keeps the session; a refresh rotates the cookie; a stale refresh secret
@@ -1102,7 +1115,8 @@ Named on purpose; the README carries this list as is.
 | A grace window for a lost rotation response | a reload in the milliseconds after the commit is rare and fails safe, to the login page | a short reuse interval for a token whose successor was never used (Auth0, Okta) |
 | Instant demotion | the role travels in the JWT, as the brief specifies, and is re-read at each refresh (within the hour) | read the role with the session check |
 | Telling a failed refresh from an ended session | any failed refresh returns to the login page | a retry state for a 5xx or a network error |
-| Per-person login throttling behind the proxy | with two demo users, one budget per Netlify edge is enough | the client address from Netlify's signed proxy header, or per-account backoff in a shared store |
+| The client's own address behind the proxy | through Netlify the address is the edge's, so the login budget is in effect per account: anyone can keep one account locked out of the web app a minute at a time, never the others | the client address from Netlify's signed proxy header, or per-account backoff in a shared store |
+| A per-client bound on argon2id's CPU | a client that changes the email at every attempt starts a new budget each time; three instances at most cap the cost | a looser second budget per address, or rate limiting at the edge (Cloud Armor) |
 | Throttle counters shared across instances | three instances at most | a Redis store for `@nestjs/throttler` |
 | An idle timeout | a 12 h session covers a shift | an idle expiry column checked at refresh |
 | Pruning ended sessions | one small row per login | a scheduled `DELETE … WHERE expires_at < now()` |

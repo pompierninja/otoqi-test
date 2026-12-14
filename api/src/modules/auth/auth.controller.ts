@@ -19,7 +19,6 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { SECOND_MS } from '../../common/constants/time.constants.js';
 import { Public } from '../../common/decorators/public.decorator.js';
@@ -29,6 +28,7 @@ import { AUTH_ROUTE, AuthPath, REFRESH_COOKIE } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { TokenResponse } from './dto/token.response.js';
+import { LoginThrottlerGuard } from './guards/login-throttler.guard.js';
 import type { IssuedSession } from './types/issued-session.js';
 
 @ApiTags(AUTH_ROUTE)
@@ -37,7 +37,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(LoginThrottlerGuard)
   @Post(AuthPath.Login)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Log in with an email and a password' })
