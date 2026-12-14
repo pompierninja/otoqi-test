@@ -10,9 +10,9 @@ Cloud Run and Netlify, tested and documented, delivered block by block as review
 Prisma, sessions bound to JWT access tokens and rotating refresh cookies; a React + Vite SPA calling
 its own origin's `/api`, proxied to the API; Terraform for GCP, Netlify for the web app.
 
-**Tech Stack:** Node 24, TypeScript strict, NestJS 11, Prisma, PostgreSQL 17, argon2, React 19,
-Vite, TanStack Query, Vitest, MSW, Jest, supertest, Testcontainers, Playwright, Docker Compose,
-Terraform, GitHub Actions.
+**Tech Stack:** Node 24, TypeScript strict, NestJS 12 (ES modules), Prisma, PostgreSQL 17, argon2,
+React 19, Vite, TanStack Query, Vitest (API and web), MSW, supertest, Testcontainers, Playwright,
+Docker Compose, Terraform, GitHub Actions.
 
 **Spec:** `docs/superpowers/specs/2026-12-14-mini-otoqi-design.md` (v5). Every agent reads it whole
 before its block; this plan only adds the decisions the design leaves open.
@@ -37,6 +37,9 @@ before its block; this plan only adds the decisions the design leaves open.
   `Forbidden — admin role required` (U+2014), `Transport not found`.
 - No push to `main` after block 0; never force-push anything but the block's own branch
   (`--force-with-lease`).
+- The API is an ES module (NestJS 12): relative imports end in `.js`; tests run on Vitest
+  (`vitest.config.ts` for unit tests, `vitest.config.e2e.ts` for e2e, files one at a time). Where a
+  task below still says otherwise, PR #3 (block 1) is the reference.
 
 ### Shared names (decided once; later tasks use them as is)
 
@@ -58,7 +61,7 @@ before its block; this plan only adds the decisions the design leaves open.
 | `APP_LOCALE` | `web/src/features/transports/model/format.ts` | `'en-GB'` |
 | `REFETCH_INTERVAL_MS` | `web/src/features/transports/hooks/useTransports.ts` | `30_000` |
 | `REFRESH_LOCK_NAME` | `web/src/features/auth/session/refreshSession.ts` | `'otoqi-refresh'` |
-| Scripts, `api/package.json` | | `build`, `start`, `start:dev`, `lint`, `typecheck`, `test`, `test:e2e` (`jest --config test/jest-e2e.json --runInBand`), `release` (`prisma migrate deploy && node dist/database/seed.main.js`) |
+| Scripts, `api/package.json` | | `build`, `start`, `start:dev`, `lint`, `typecheck`, `test`, `test:e2e` (`vitest run --config vitest.config.e2e.ts`), `release` (`prisma migrate deploy && node dist/database/seed.main.js`) |
 | Scripts, `web/package.json` | | `dev`, `build`, `preview`, `lint`, `typecheck`, `test` (`vitest run`), `e2e` (`playwright test`) |
 
 ## Review Focus
@@ -154,8 +157,9 @@ used by `ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment })
 
 **Files:** Create `api/src/common/errors/error-messages.ts`,
 `api/src/common/filters/http-exception.filter.ts`, `api/src/app.setup.ts`,
-`api/test/jest-e2e.json`, `api/test/app.factory.ts`, `api/test/app.e2e-spec.ts`; modify
-`api/src/main.ts`.
+`api/vitest.config.e2e.ts`, `api/test/environment.ts`, `api/test/app.factory.ts`,
+`api/test/app.e2e-spec.ts`; modify `api/src/main.ts`, `api/src/app.module.ts` (the filter as
+`APP_FILTER`). Delivered in PR #3, which is the reference where this task differs.
 
 **Interfaces:** Produces `API_PREFIX`, `API_VERSION`, `ERROR_MESSAGES`,
 `configureApp(app: NestExpressApplication): void`, and in tests
@@ -172,10 +176,10 @@ used by `ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment })
   `enableVersioning({ type: VersioningType.URI, defaultVersion: API_VERSION })`, JSON body parser
   only (create the app with `bodyParser: false`, then `app.useBodyParser('json')`), `helmet()`,
   `cookieParser()`, a middleware setting `Cache-Control: no-store`, `app.set('trust proxy', 1)`,
-  `enableShutdownHooks()`, the global `HttpExceptionFilter`. The filter: an `HttpException` keeps
-  its status with `{ error }` (an array of messages joined with `'; '`); an error carrying a 4xx
-  `status` answers it with `http.STATUS_CODES[status]`; anything else is logged and answered
-  `500 { error: ERROR_MESSAGES.internal }`. `main.ts`: `NestFactory.create(AppModule,
+  `enableShutdownHooks()`. The filter, an `APP_FILTER`: an `HttpException` keeps its status with
+  `{ error }` (an array of messages joined with `'; '`); anything else is logged and answered
+  `500 { error: ERROR_MESSAGES.internal }` (Nest 12 already makes a body parser's 4xx an
+  `HttpException`). `main.ts`: `NestFactory.create(AppModule,
   { bodyParser: false, logger: new ConsoleLogger({ json: true }) })`, `configureApp`, listen on the
   validated `PORT`.
 - [ ] **Step 4:** Run: PASS. Commit `feat(api): shape every error and harden the bootstrap`.
@@ -211,7 +215,7 @@ disconnects on destroy) exported by the global `DatabaseModule`; generated `Role
 
 - [ ] **Step 1:** Install `prisma` (runtime dependency: the release job runs it), `@prisma/client`,
   `@prisma/adapter-pg`, `pg`. Read Prisma's current documentation and settle: the generator and its
-  output path inside `src` (gitignored), `moduleFormat = "cjs"`, `prisma.config.ts` with
+  output path inside `src` (gitignored), ES module output to match the API, `prisma.config.ts` with
   `import 'dotenv/config'`, the `PrismaPg` adapter with `max: DB_POOL_SIZE`. Record each in the PR's
   Decisions.
 - [ ] **Step 2:** `schema.prisma` exactly as design §5.2.
@@ -228,12 +232,15 @@ disconnects on destroy) exported by the global `DatabaseModule`; generated `Role
 ### Task 2.2: Database in the e2e harness and the release service
 
 **Files:** Create `api/test/global-setup.ts`, `api/test/global-teardown.ts`,
-`api/test/database.e2e-spec.ts`; modify `api/test/jest-e2e.json`, `api/test/app.factory.ts`,
-`docker-compose.yml`, `.github/workflows/ci.yml`.
+`api/test/database.e2e-spec.ts`; modify `api/vitest.config.e2e.ts` (`globalSetup`),
+`api/test/environment.ts`, `api/test/app.factory.ts`, `docker-compose.yml`,
+`.github/workflows/ci.yml`.
 
-**Interfaces:** Produces the e2e database: global setup starts `postgres:17-alpine` with
-`@testcontainers/postgresql`, runs `prisma migrate deploy` against it, and exposes `DATABASE_URL`
-and a test `JWT_SECRET` to the workers; `createTestApp` uses them.
+**Interfaces:** Produces the e2e database: Vitest's global setup starts `postgres:17-alpine` with
+`@testcontainers/postgresql`, runs `prisma migrate deploy` against it, and hands its
+`DATABASE_URL` to the test files (Vitest's `provide`/`inject`, or the environment before the
+workers start), replacing the placeholder `test/environment.ts` sets today; `createTestApp` uses
+it.
 
 - [ ] **Step 1: Failing test** `database.e2e-spec.ts`: `serves the migrated schema` (through
   `PrismaService`, `transport.count()` resolves to `0` and `user.count()` to `0`).
