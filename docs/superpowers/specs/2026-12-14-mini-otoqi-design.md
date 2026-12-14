@@ -160,11 +160,12 @@ api/
 │   │   └── env.validation.ts               env class validated by ConfigModule at boot
 │   ├── common/
 │   │   ├── decorators/public.decorator.ts  read by both guards
-│   │   ├── errors/error-messages.ts        ERROR_MESSAGES: the contract's strings, one place
+│   │   ├── errors/error-messages.ts        ERROR_MESSAGES, one place; forbidden(roles) names the roles allowed
 │   │   ├── filters/http-exception.filter.ts
 │   │   └── types/express-request.d.ts      request.user typed once: { id, sessionId, role }
 │   ├── database/
 │   │   ├── database.module.ts              @Global, exports PrismaService
+│   │   ├── database-url.ts                 databaseUrl(): the one place the connection URL is built
 │   │   ├── prisma.service.ts
 │   │   ├── seed.ts                         parseTransportsCsv(), seedDatabase(prisma)
 │   │   ├── seed.main.ts                    the release job's entry: one connection, seedDatabase, exit
@@ -182,7 +183,7 @@ api/
 │       │       └── token.response.ts
 │       ├── authorization/                  what you may do; a folder, not a Nest module (nothing to provide)
 │       │   ├── permission.enum.ts
-│       │   ├── role-permissions.ts         ROLE_PERMISSIONS, permissionsOf()
+│       │   ├── role-permissions.ts         ROLE_PERMISSIONS, permissionsOf(), rolesGranting()
 │       │   ├── decorators/require-permission.decorator.ts
 │       │   └── guards/permissions.guard.ts
 │       └── transports/
@@ -322,8 +323,11 @@ whose current secret matches is revoked, the cookie cleared, 204.
    claims, as the brief specifies them. Anything else → `401 { "error": "Unauthorized" }`. Never
    read from the query string or a cookie.
 2. `PermissionsGuard`: `@Public()` passes. No identity, no `@RequirePermission()` on the route, or a
-   permission `permissionsOf(role)` does not include → `403` with `ERROR_MESSAGES.forbidden`
-   (`Forbidden — admin role required`, em dash U+2014 included). A forgotten decorator fails closed.
+   permission `permissionsOf(role)` does not include → `403` with
+   `ERROR_MESSAGES.forbidden(rolesGranting(permission))`, which names the roles the matrix allows:
+   `Forbidden — admin role required` for a status update, the contract's string, em dash U+2014
+   included; a route without a permission names none (`Forbidden`). A forgotten decorator fails
+   closed.
 
 Guards run before pipes, so a viewer's invalid body gets 403.
 
@@ -378,6 +382,8 @@ response carries `Cache-Control: no-store`.
 | `@Public()` | the three auth routes; read by both guards |
 | `@RequirePermission(permission)` (`SetMetadata`) | the transport routes; read by `PermissionsGuard` |
 | `permissionsOf(role): readonly Permission[]` | the login and refresh body, `PermissionsGuard` |
+| `rolesGranting(permission): Role[]` | `PermissionsGuard`'s 403 message, read from the same matrix |
+| `databaseUrl(env): string` | `PrismaService` and `prisma.config.ts` (the CLI): the URL built once, credentials encoded, a socket host as `?host=` |
 | `request.user` typed by module augmentation | written by `AuthGuard`, read by `PermissionsGuard`, no casts |
 | `configureApp(app)` | `main.ts` and the e2e setup: the tests run the real app |
 | `REFRESH_COOKIE` (name and attributes) | set by login and refresh, cleared by logout with the same attributes |
@@ -391,7 +397,9 @@ contract's bare bodies).
 ### 5.7 Configuration and bootstrap
 
 - `ConfigModule.forRoot({ isGlobal: true, validate })` with a class-validator env class:
-  `DATABASE_URL`, `JWT_SECRET`, `PORT`; the process exits before listening if one is missing or
+  `DATABASE_HOST` (a host name, or a socket directory such as `/cloudsql/<instance>`),
+  `DATABASE_PORT` (default 5432), `DATABASE_USER`, `DATABASE_PASSWORD` (the only secret),
+  `DATABASE_NAME`, `JWT_SECRET`, `PORT`; the process exits before listening if one is missing or
   weak. `JwtModule.registerAsync` reads the secret and pins HS256 and the 1 h lifetime.
 - `configureApp(app)` in `app.setup.ts`, called by `main.ts` and the e2e setup: the `/api` prefix and
   URI versioning; Nest's default parsers off and `app.useBodyParser('json')` alone; `helmet()`;
@@ -622,9 +630,11 @@ project created once by hand, state in a private, versioned, owner-only bucket (
 generated passwords, so it is treated as a secret store):
 - Cloud SQL PostgreSQL 17, `edition = "ENTERPRISE"` on its smallest shared-core tier,
   `ssl_mode = ENCRYPTED_ONLY`, public IP without authorised networks (only the connector reaches
-  it); database `otoqi` and one role, its password a `random_password` with `special = false` (it
-  sits inside a URL). The data is the seed, so no backups and no deletion protection (§15).
-- Secrets `otoqi-jwt-secret` and `otoqi-database-url`, mounted in Cloud Run at pinned version numbers.
+  it); database `otoqi` and one role, its password a `random_password`. The data is the seed, so no
+  backups and no deletion protection (§15).
+- Secrets `otoqi-jwt-secret` and `otoqi-database-password`, mounted in Cloud Run at pinned version
+  numbers; the other database variables are plain: `DATABASE_HOST=/cloudsql/<connection name>`,
+  `DATABASE_USER`, `DATABASE_NAME`.
 - Runtime service account: `cloudsql.client`, and `secretAccessor` on those two secrets only.
 - Artifact Registry repository.
 - Cloud Run service `otoqi-api`: public, min 0 / max 3, 512 MiB, `cpu_idle`, `startup_cpu_boost`,
@@ -672,7 +682,11 @@ Demo day: `min_instances = 1`, back to 0 after. Teardown: `terraform destroy`.
 
 ```dotenv
 # api/.env.example
-DATABASE_URL=postgres://otoqi:otoqi@127.0.0.1:5434/otoqi
+DATABASE_HOST=127.0.0.1
+DATABASE_PORT=5434
+DATABASE_USER=otoqi
+DATABASE_PASSWORD=otoqi
+DATABASE_NAME=otoqi
 JWT_SECRET=replace-with-32-random-bytes-in-base64
 PORT=3000
 ```

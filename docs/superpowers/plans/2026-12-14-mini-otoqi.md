@@ -34,7 +34,8 @@ before its block; this plan only adds the decisions the design leaves open.
 - PR body ends with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)` then a blank
   line then `https://claude.ai/code/session_01SbqXGFyyAaNV3v5Ya4Y8uf`.
 - The contract's strings, verbatim: `Invalid credentials`, `Unauthorized`,
-  `Forbidden — admin role required` (U+2014), `Transport not found`.
+  `Forbidden — admin role required` (U+2014, produced by `ERROR_MESSAGES.forbidden(['admin'])`),
+  `Transport not found`.
 - No push to `main` after block 0; never force-push anything but the block's own branch
   (`--force-with-lease`).
 - The API is an ES module (NestJS 12): relative imports end in `.js`; tests run on Vitest
@@ -46,7 +47,7 @@ before its block; this plan only adds the decisions the design leaves open.
 | Name | Where | Value |
 |---|---|---|
 | `API_PREFIX`, `API_VERSION` | `api/src/app.setup.ts` | `'api'`, `'1'` |
-| `ERROR_MESSAGES` | `api/src/common/errors/error-messages.ts` | `{ invalidCredentials: 'Invalid credentials', unauthorized: 'Unauthorized', forbidden: 'Forbidden — admin role required', transportNotFound: 'Transport not found', tooManyRequests: 'Too many requests', internal: 'Internal server error' } as const` |
+| `ERROR_MESSAGES` | `api/src/common/errors/error-messages.ts` | strings `invalidCredentials` ('Invalid credentials'), `unauthorized` ('Unauthorized'), `transportNotFound` ('Transport not found'), `tooManyRequests` ('Too many requests'), `internal` ('Internal server error'); and `forbidden(roles: readonly string[])`, which gives 'Forbidden — admin role required' for `['admin']`, the roles joined by ' or ' |
 | `DB_POOL_SIZE`, `SEED_POOL_SIZE` | `api/src/database/database.constants.ts` | `3`, `1` |
 | `ARGON2_OPTIONS` | `api/src/modules/auth/auth.constants.ts` | `{ type: argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 }` |
 | `ACCESS_TOKEN_TTL_SECONDS` | same | `3600` |
@@ -139,14 +140,16 @@ The controller (the main session) runs blocks in order. For each block:
 **Files:** Create `api/src/config/env.validation.ts`, `api/src/config/env.validation.spec.ts`;
 modify `api/src/app.module.ts`.
 
-**Interfaces:** Produces `class EnvironmentVariables { DATABASE_URL: string; JWT_SECRET: string;
-PORT: number }` and `validateEnvironment(config: Record<string, unknown>): EnvironmentVariables`,
-used by `ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment })`.
+**Interfaces:** Produces `class EnvironmentVariables { DATABASE_HOST: string; DATABASE_PORT:
+number; DATABASE_USER: string; DATABASE_PASSWORD: string; DATABASE_NAME: string; JWT_SECRET:
+string; PORT: number }` and `validateEnvironment(config: Record<string, unknown>):
+EnvironmentVariables`, used by `ConfigModule.forRoot({ isGlobal: true, validate:
+validateEnvironment })`.
 
-- [ ] **Step 1: Failing tests** in `env.validation.spec.ts`: `accepts a complete environment` (returns
-  `PORT` as a number); `rejects a missing DATABASE_URL`; `rejects a JWT_SECRET under 32 bytes once
-  decoded` (a base64 of 31 random bytes throws); `rejects a JWT_SECRET that is not base64`;
-  `defaults PORT to 3000`.
+- [ ] **Step 1: Failing tests** in `env.validation.spec.ts`: `accepts a complete environment`
+  (returns the ports as numbers); `rejects a missing <name>` for each database variable but the
+  port; `rejects a JWT_SECRET under 32 bytes once decoded` (a base64 of 31 random bytes throws);
+  `rejects a JWT_SECRET that is not base64`; `defaults PORT to 3000 and DATABASE_PORT to 5432`.
 - [ ] **Step 2:** Run `npm test -- env.validation`: FAIL.
 - [ ] **Step 3:** Implement with `class-transformer` `plainToInstance` and `class-validator`
   `validateSync`; the secret check decodes base64 and requires at least 32 bytes; the default port is
@@ -206,12 +209,20 @@ used by `ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment })
 
 **Files:** Create `api/prisma/schema.prisma`, `api/prisma/migrations/*` (generated),
 `api/prisma.config.ts`, `api/src/database/database.constants.ts`,
+`api/src/database/database-url.ts`, `api/src/database/database-url.spec.ts`,
 `api/src/database/prisma.service.ts`, `api/src/database/database.module.ts`, `docker-compose.yml`;
 modify `api/src/app.module.ts`, `api/Dockerfile`.
 
-**Interfaces:** Produces `PrismaService extends PrismaClient` (injectable, connects on init,
-disconnects on destroy) exported by the global `DatabaseModule`; generated `Role`,
-`TransportStatus`, `Country`.
+**Interfaces:** Produces `databaseUrl(env: Pick<EnvironmentVariables, 'DATABASE_HOST' |
+'DATABASE_PORT' | 'DATABASE_USER' | 'DATABASE_PASSWORD' | 'DATABASE_NAME'>): string` (user and
+password through `encodeURIComponent`; a host starting with `/` goes in a `host` query parameter,
+which is how `pg` reads a socket), used by `PrismaService` and `prisma.config.ts`; `PrismaService
+extends PrismaClient` (injectable, connects on init, disconnects on destroy) exported by the global
+`DatabaseModule`; generated `Role`, `TransportStatus`, `Country`.
+
+- [ ] **Step 0: Failing tests** in `database-url.spec.ts`: `encodes credentials for a TCP host` (a
+  password with `@` and `/`); `puts a socket directory in the host parameter`
+  (`/cloudsql/project:region:instance`). Then implement `databaseUrl`; PASS.
 
 - [ ] **Step 1:** Install `prisma` (runtime dependency: the release job runs it), `@prisma/client`,
   `@prisma/adapter-pg`, `pg`. Read Prisma's current documentation and settle: the generator and its
@@ -223,7 +234,7 @@ disconnects on destroy) exported by the global `DatabaseModule`; generated `Role
   `otoqi`/`otoqi`/`otoqi`, healthcheck `pg_isready -h 127.0.0.1 -U otoqi -d otoqi`, `start_period`).
   `docker compose up -d db`, then `npx prisma migrate dev --name init`; read the generated SQL.
 - [ ] **Step 4:** `PrismaService`, `DatabaseModule` (`@Global`), imported by `AppModule`. Dockerfile
-  runs `prisma generate` in the build stage (verify it needs no `DATABASE_URL`, else pass a build-time
+  runs `prisma generate` in the build stage (verify it needs no database URL, else pass a build-time
   placeholder through `prisma.config.ts`'s default and say so in Decisions); install `openssl` if the
   engine asks for it.
 - [ ] **Step 5:** `npm run build` and `docker build` pass; commit `feat(db): define the schema with
@@ -237,10 +248,10 @@ disconnects on destroy) exported by the global `DatabaseModule`; generated `Role
 `.github/workflows/ci.yml`.
 
 **Interfaces:** Produces the e2e database: Vitest's global setup starts `postgres:17-alpine` with
-`@testcontainers/postgresql`, runs `prisma migrate deploy` against it, and hands its
-`DATABASE_URL` to the test files (Vitest's `provide`/`inject`, or the environment before the
-workers start), replacing the placeholder `test/environment.ts` sets today; `createTestApp` uses
-it.
+`@testcontainers/postgresql`, runs `prisma migrate deploy` against it, and hands its host, port,
+user, password and database to the test files as the five `DATABASE_*` variables (Vitest's
+`provide`/`inject`, or the environment before the workers start), replacing the placeholders
+`test/environment.ts` sets today; `createTestApp` uses them.
 
 - [ ] **Step 1: Failing test** `database.e2e-spec.ts`: `serves the migrated schema` (through
   `PrismaService`, `transport.count()` resolves to `0` and `user.count()` to `0`).
@@ -295,10 +306,11 @@ brief's two accounts: emails, passwords, roles).
 `api/src/modules/authorization/role-permissions.spec.ts`.
 
 **Interfaces:** Produces `Permission`, `ROLE_PERMISSIONS: Record<Role, readonly Permission[]>`,
-`permissionsOf(role: Role): readonly Permission[]`.
+`permissionsOf(role: Role): readonly Permission[]`, `rolesGranting(permission: Permission):
+Role[]`.
 
 - [ ] **Step 1: Failing tests:** `grants viewers read only`; `grants admins read and status
-  updates`. **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. Commit
+  updates`; `names admin alone for status updates`. **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. Commit
   `feat(authz): define the role permission matrix`.
 
 ### Task 4.2: Deny-by-default guard
@@ -316,8 +328,10 @@ brief's two accounts: emails, passwords, roles).
 (`@RequirePermission(TransportsRead)`), `GET undeclared` (no decorator); block 5 adds identities.
 
 - [ ] **Step 1: Failing e2e tests:** `lets a public route through` (200); `refuses a protected route
-  without an identity` (403, body exactly `{ error: ERROR_MESSAGES.forbidden }`, compared byte for
-  byte); `refuses a route that declares no permission` (403).
+  without an identity` (403, body exactly `{ error: ERROR_MESSAGES.forbidden(rolesGranting(
+  Permission.TransportsRead)) }`, compared byte for byte); `refuses a route that declares no
+  permission` (403, `{ error: 'Forbidden' }`). `ERROR_MESSAGES.forbidden` gains its empty case here:
+  no roles gives `Forbidden`, with a unit test.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement per design §5.4 Guards (2). **Step 4:** PASS. Commit
   `feat(authz): refuse every route that declares no permission`.
 
