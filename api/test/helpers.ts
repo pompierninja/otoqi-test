@@ -1,19 +1,26 @@
 import { HttpStatus } from '@nestjs/common';
+import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request, { type Response, type Test } from 'supertest';
 import { DEMO_USERS } from '../src/database/seed.js';
 import type { Role } from '../src/generated/prisma/enums.js';
 import {
+  ACCESS_TOKEN_TTL_SECONDS,
   AUTH_ROUTE,
   AuthPath,
+  JWT_ALGORITHM,
   REFRESH_COOKIE,
   REFRESH_TOKEN_SEPARATOR,
 } from '../src/modules/auth/auth.constants.js';
+import type { AccessTokenClaims } from '../src/modules/auth/auth.service.js';
 import type { TokenResponse } from '../src/modules/auth/dto/token.response.js';
 import { API_ROOT } from './app.factory.js';
 
 const FORWARDED_FOR = 'X-Forwarded-For';
+const AUTHORIZATION = 'Authorization';
+const BEARER_SCHEME = 'Bearer';
 const COOKIE_ATTRIBUTE_SEPARATOR = '; ';
+const jwt = new JwtService();
 
 export interface Credentials {
   email: string;
@@ -83,4 +90,31 @@ export function refreshTokenOf(cookie: string): { sessionId: string; secret: str
     .slice(`${REFRESH_COOKIE.name}=`.length)
     .split(REFRESH_TOKEN_SEPARATOR);
   return { sessionId, secret };
+}
+
+export function authorization(token: string, scheme = BEARER_SCHEME): Record<string, string> {
+  return { [AUTHORIZATION]: `${scheme} ${token}` };
+}
+
+// Signs as the app does; an option changes one thing, for the expired and forged cases.
+export function signTestToken(payload: object, options: JwtSignOptions = {}): string {
+  return jwt.sign(payload, {
+    secret: appSigningKey(),
+    algorithm: JWT_ALGORITHM,
+    expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+    ...options,
+  });
+}
+
+export function claimsOf(token: string): AccessTokenClaims {
+  const { user_id, role, sid } = jwt.decode<AccessTokenClaims>(token);
+  return { user_id, role, sid };
+}
+
+function appSigningKey(): Buffer {
+  const { JWT_SECRET } = process.env;
+  if (JWT_SECRET === undefined) {
+    throw new Error('JWT_SECRET is not set');
+  }
+  return Buffer.from(JWT_SECRET, 'base64');
 }

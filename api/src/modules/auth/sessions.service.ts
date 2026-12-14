@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { REFRESH_SECRET_BYTES, REFRESH_SECRET_ENCODING, SESSION_TTL_MS } from './auth.constants.js';
 
 // The secret carries 256 random bits: a fast hash leaves nothing to guess.
@@ -25,6 +26,14 @@ export class SessionsService {
     });
     return { sessionId: id, secret, expiresAt };
   }
+
+  async isLive(sessionId: string): Promise<boolean> {
+    const session = await this.prisma.session.findUnique({
+      where: { id: sessionId, ...liveAt(new Date()) },
+      select: { id: true },
+    });
+    return session !== null;
+  }
 }
 
 function generateSecret(): string {
@@ -33,4 +42,8 @@ function generateSecret(): string {
 
 function hashSecret(secret: string) {
   return createHash(REFRESH_HASH_ALGORITHM).update(secret).digest();
+}
+
+function liveAt(now: Date) {
+  return { revoked_at: null, expires_at: { gt: now } } satisfies Prisma.SessionWhereInput;
 }

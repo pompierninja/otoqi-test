@@ -3,19 +3,21 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ERROR_MESSAGES } from '../src/common/errors/error-messages.js';
-import { Permission } from '../src/modules/authorization/permission.enum.js';
-import { rolesGranting } from '../src/modules/authorization/role-permissions.js';
+import { Role } from '../src/generated/prisma/enums.js';
 import { ACCESS_ROUTE, AccessController, AccessPath } from './access.controller.js';
 import { API_ROOT, createTestApp } from './app.factory.js';
+import { authorization, loginAs } from './helpers.js';
 
 describe('authorization', () => {
   let app: NestExpressApplication;
+  let viewerToken: string;
 
-  const reach = (path: AccessPath) =>
-    request(app.getHttpServer()).get(`${API_ROOT}/${ACCESS_ROUTE}/${path}`);
+  const reach = (path: AccessPath, headers: Record<string, string> = {}) =>
+    request(app.getHttpServer()).get(`${API_ROOT}/${ACCESS_ROUTE}/${path}`).set(headers);
 
   beforeAll(async () => {
     app = await createTestApp({ controllers: [AccessController] });
+    ({ token: viewerToken } = await loginAs(app, Role.viewer));
   });
 
   afterAll(async () => {
@@ -31,14 +33,12 @@ describe('authorization', () => {
   it('refuses a protected route without an identity', async () => {
     const response = await reach(AccessPath.Readable);
 
-    expect(response.status).toBe(HttpStatus.FORBIDDEN);
-    expect(response.text).toBe(
-      JSON.stringify({ error: ERROR_MESSAGES.forbidden(rolesGranting(Permission.TransportsRead)) }),
-    );
+    expect(response.status).toBe(HttpStatus.UNAUTHORIZED);
+    expect(response.text).toBe(JSON.stringify({ error: ERROR_MESSAGES.unauthorized }));
   });
 
   it('refuses a route that declares no permission', async () => {
-    const response = await reach(AccessPath.Undeclared);
+    const response = await reach(AccessPath.Undeclared, authorization(viewerToken));
 
     expect(response.status).toBe(HttpStatus.FORBIDDEN);
     expect(response.text).toBe(JSON.stringify({ error: ERROR_MESSAGES.forbidden([]) }));
