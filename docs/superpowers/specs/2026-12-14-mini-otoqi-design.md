@@ -439,8 +439,9 @@ response carries `Cache-Control: no-store`.
   answers `400 Invalid cursor`.
 - The count and the page are read in one repeatable-read transaction: one snapshot, so the total
   and the page agree even when a status changes between the two reads.
-- `PATCH` is one `update` on the primary key with an explicit `select`; Prisma's `P2025` (no such
-  row) becomes `null` in the service, the controller's 404. The current status again is a 200. Any
+- `PATCH` is one `updateManyAndReturn` on the primary key with an explicit `select` (one
+  `UPDATE … RETURNING`): the row it returns, or `null` when there is none, the controller's 404, with
+  no error to catch. The current status again is a 200. Any
   status may follow any status: the brief defines no lifecycle. Two admins on one row: the last
   write wins.
 - `scheduled_at` serialises as ISO 8601 UTC (`…T08:00:00.000Z`).

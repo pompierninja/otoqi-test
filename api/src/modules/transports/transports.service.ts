@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { isRecordNotFound } from '../../database/prisma-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { TransportStatus } from '../../generated/prisma/enums.js';
@@ -41,18 +40,12 @@ export class TransportsService {
   }
 
   async updateStatus(id: string, status: TransportStatus): Promise<TransportResponse | null> {
-    try {
-      return await this.prisma.transport.update({
-        where: { id },
-        data: { status },
-        select: TRANSPORT_SELECT,
-      });
-    } catch (error) {
-      if (isRecordNotFound(error)) {
-        return null;
-      }
-      throw error;
-    }
+    const [transport] = await this.prisma.transport.updateManyAndReturn({
+      where: { id },
+      data: { status },
+      select: TRANSPORT_SELECT,
+    });
+    return transport ?? null;
   }
 }
 
