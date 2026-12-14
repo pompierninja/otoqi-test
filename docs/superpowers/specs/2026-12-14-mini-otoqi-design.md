@@ -49,6 +49,12 @@ These hold for every block and are what a review checks first.
   auth's `authorizedFetch` and `useCan`.
 - Two concerns that change for different reasons live apart (authentication and authorization,
   credentials and sessions, the HTTP client and auth).
+- One job per file, so files stay small. A type or an interface lives in its own file, in its
+  module's or feature's `types/` folder (a DTO stays in `dto/`), never inside a service, controller,
+  guard, hook or component. A constant read by more than one file, tests included, lives in its
+  owner's `*.constants.ts` (the app-wide ones in `app.constants.ts`, the time units in
+  `common/constants/time.constants.ts`); a constant only its own file reads stays at that file's top;
+  a decorator's metadata key stays beside its decorator, Nest's idiom.
 
 **Clean code**
 - Names carry the meaning; enums for closed sets; small functions doing one thing; early returns;
@@ -154,35 +160,44 @@ api/
 │   └── migrations/                         generated SQL, reviewed and committed
 ├── src/
 │   ├── main.ts                             create, configureApp(app), listen
+│   ├── app.constants.ts                    API_PREFIX, API_VERSION, API_ROOT ('/api/v1'), APP_OPTIONS, the cache header, DOCS_PATH
 │   ├── app.setup.ts                        configureApp(): API_PREFIX + versioning, JSON body only, helmet, cookie-parser, no-store, trust proxy, shutdown hooks
 │   ├── openapi.ts                          setupOpenApi(): the OpenAPI document and Swagger UI at /api/docs
 │   ├── app.module.ts                       config, database, throttler; APP_GUARD AuthGuard → PermissionsGuard; APP_FILTER
 │   ├── config/
-│   │   └── env.validation.ts               env class validated by ConfigModule at boot
+│   │   ├── config.constants.ts             DEFAULT_PORT, JWT_SECRET_MIN_BYTES
+│   │   ├── environment-variables.ts        the env class: one decorated field per variable
+│   │   └── env.validation.ts               validateEnvironment(), run by ConfigModule at boot
 │   ├── common/
+│   │   ├── constants/time.constants.ts     SECOND_MS, MINUTE_MS, HOUR_MS: every duration reads as one
 │   │   ├── decorators/public.decorator.ts  read by both guards
 │   │   ├── errors/error-messages.ts        ERROR_MESSAGES, one place; forbidden(roles) names the roles allowed
 │   │   ├── errors/error.response.ts        ErrorResponse { error }: the one error body, for the OpenAPI document
 │   │   ├── filters/http-exception.filter.ts
 │   │   └── types/express-request.d.ts      request.user typed once: { id, sessionId, role }
 │   ├── database/
+│   │   ├── database.constants.ts           DEFAULT_DATABASE_PORT, DB_POOL_SIZE, SEED_POOL_SIZE
 │   │   ├── database.module.ts              @Global, exports PrismaService
 │   │   ├── database-url.ts                 databaseUrl(): the one place the connection URL is built
 │   │   ├── prisma.service.ts
+│   │   ├── demo-users.ts                   DEMO_USERS: the brief's two accounts, read by the seed and the tests
 │   │   ├── seed.ts                         parseTransportsCsv(), seedDatabase(prisma)
 │   │   ├── seed.main.ts                    the release job's entry: one connection, seedDatabase, exit
-│   │   └── seed-data/transports.csv
+│   │   ├── seed-data/transports.csv
+│   │   └── types/database-settings.ts      the five database variables
 │   └── modules/
 │       ├── auth/                           who you are
 │       │   ├── auth.module.ts
-│       │   ├── auth.constants.ts           ACCESS_TOKEN_TTL, SESSION_TTL, REFRESH_COOKIE, ARGON2_OPTIONS, LOGIN_THROTTLE
+│       │   ├── auth.constants.ts           AUTH_ROUTE, AuthPath, ACCESS_TOKEN_TTL, SESSION_TTL, REFRESH_COOKIE, ARGON2_OPTIONS, LOGIN_THROTTLE
 │       │   ├── auth.controller.ts          login, refresh, logout; sets and clears the cookie
 │       │   ├── auth.service.ts             login(), refresh(), logout(): credentials (argon2id), access token
 │       │   ├── sessions.service.ts         sessions: create, rotate (compare-and-set), revoke, read live
+│       │   ├── refresh-token.ts            formatRefreshToken(), parseRefreshToken(): the cookie's one format
 │       │   ├── guards/auth.guard.ts        verifies the JWT and its live session, sets request.user
-│       │   └── dto/
-│       │       ├── login.dto.ts
-│       │       └── token.response.ts
+│       │   ├── dto/
+│       │   │   ├── login.dto.ts
+│       │   │   └── token.response.ts
+│       │   └── types/                      one per file: AccessTokenClaims, UnverifiedClaims, Account, RefreshToken, SessionSecret, RotatedSecret, IssuedSession
 │       ├── authorization/                  what you may do; a folder, not a Nest module (nothing to provide)
 │       │   ├── permission.enum.ts
 │       │   ├── role-permissions.ts         ROLE_PERMISSIONS, permissionsOf(), rolesGranting()
@@ -196,7 +211,7 @@ api/
 │               ├── list-transports.query.ts
 │               └── update-transport-status.dto.ts
 ├── vitest.config.ts, vitest.config.e2e.ts  unit and e2e runs
-└── test/                                   environment, Testcontainers setup, helpers (loginAs, signTestToken), *.e2e-spec.ts
+└── test/                                   environment, Testcontainers setup, helpers (loginAs, signTestToken), types/, *.e2e-spec.ts
 ```
 
 Rules:
@@ -305,8 +320,8 @@ Follows OWASP's Password Storage, Authentication and Session Management cheat sh
 
 **Refresh** `POST /api/v1/auth/refresh`, public, reads the cookie
 1. A cookie that does not parse as `<sid>.<secret>` → 401.
-2. One compare-and-set rotates it: `updateMany` where `id = sid`, `refresh_hash = hash(secret)`, not
-   revoked and not expired, setting the next secret's hash. One row updated → a new cookie and a new
+2. One compare-and-set rotates it: `updateManyAndReturn` (one `UPDATE … RETURNING`) where `id = sid`,
+   `refresh_hash = hash(secret)`, not revoked and not expired, setting the next secret's hash. One row updated → a new cookie and a new
    access token signed with the user's current role, read from the database: a demotion applies at
    the next refresh.
 3. No row updated → the session is revoked if it is still live. If that revocation changed a row,

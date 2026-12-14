@@ -39,6 +39,9 @@ before its block; this plan only adds the decisions the design leaves open.
   `Transport not found`.
 - No push to `main` after block 0; never force-push anything but the block's own branch
   (`--force-with-lease`).
+- Types and shared constants have their own files (design §2, Structure): a type or interface in
+  its module's or feature's `types/` folder, one per file; a constant read by more than one file in
+  its owner's `*.constants.ts`. PR #15 (block 5) is the reference.
 - The API is an ES module (NestJS 12): relative imports end in `.js`; tests run on Vitest
   (`vitest.config.ts` for unit tests, `vitest.config.e2e.ts` for e2e, files one at a time). Where a
   task below still says otherwise, PR #3 (block 1) is the reference.
@@ -47,23 +50,24 @@ before its block; this plan only adds the decisions the design leaves open.
 
 | Name | Where | Value |
 |---|---|---|
-| `API_PREFIX`, `API_VERSION` | `api/src/app.setup.ts` | `'api'`, `'1'` |
+| `API_PREFIX`, `API_VERSION`, `API_ROOT`, `APP_OPTIONS` | `api/src/app.constants.ts` | `'api'`, `'1'`, `'/api/v1'`, `{ bodyParser: false }` |
+| `SECOND_MS`, `MINUTE_MS`, `HOUR_MS` | `api/src/common/constants/time.constants.ts` | `1000` and its multiples: every duration is written in these units |
 | `ERROR_MESSAGES` | `api/src/common/errors/error-messages.ts` | strings `invalidCredentials` ('Invalid credentials'), `unauthorized` ('Unauthorized'), `transportNotFound` ('Transport not found'), `tooManyRequests` ('Too many requests'), `internal` ('Internal server error'); and `forbidden(roles: readonly string[])`, which gives 'Forbidden — admin role required' for `['admin']`, the roles joined by ' or ' |
 | `DB_POOL_SIZE`, `SEED_POOL_SIZE` | `api/src/database/database.constants.ts` | `3`, `1` |
 | `ARGON2_OPTIONS` | `api/src/modules/auth/auth.constants.ts` | `{ type: argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 }` |
 | `ACCESS_TOKEN_TTL_SECONDS` | same | `3600` |
-| `SESSION_TTL_MS` | same | `12 * 60 * 60 * 1000` |
+| `SESSION_TTL_MS` | same | `12 * HOUR_MS` |
 | `REFRESH_SECRET_BYTES` | same | `32` |
-| `REFRESH_COOKIE` | same | name `'__Secure-refresh_token'`; options `httpOnly: true, secure: true, sameSite: 'strict', path: '/api/v1/auth'` built from `API_PREFIX`, `API_VERSION`, `AUTH_ROUTE` |
-| `LOGIN_THROTTLE` | same | `{ name: 'login', ttl: 60_000, limit: 10 }` |
-| `AUTH_ROUTE`, `TRANSPORTS_ROUTE` | their controllers | `'auth'`, `'transports'` |
+| `REFRESH_COOKIE` | same | name `'__Secure-refresh_token'`; options `httpOnly: true, secure: true, sameSite: 'strict', path: '/api/v1/auth'` built from `API_ROOT` and `AUTH_ROUTE` |
+| `LOGIN_THROTTLE` | same | `{ name: 'login', ttl: MINUTE_MS, limit: 10 }` |
+| `AUTH_ROUTE`, `TRANSPORTS_ROUTE` | `auth.constants.ts`, `transports.constants.ts` | `'auth'`, `'transports'` |
 | `Permission` | `api/src/modules/authorization/permission.enum.ts` | `TransportsRead = 'transports:read'`, `TransportsUpdateStatus = 'transports:update-status'` |
 | `IS_PUBLIC_KEY`, `PERMISSION_KEY` | next to their decorators | `'isPublic'`, `'permission'` |
-| `DOCS_PATH` | `api/src/openapi.ts` | `'api/docs'` (Swagger UI; the document at `api/docs-json`) |
-| `API_BASE` | `web/src/shared/api/http.ts` | `'/api/v1'` |
-| `APP_LOCALE` | `web/src/features/transports/model/format.ts` | `'en-GB'` |
-| `REFETCH_INTERVAL_MS` | `web/src/features/transports/hooks/useTransports.ts` | `30_000` |
-| `REFRESH_LOCK_NAME` | `web/src/features/auth/session/refreshSession.ts` | `'otoqi-refresh'` |
+| `DOCS_PATH` | `api/src/app.constants.ts` | `'api/docs'` (Swagger UI; the document at `api/docs-json`) |
+| `API_BASE` | `web/src/shared/api/api.constants.ts` | `'/api/v1'` |
+| `APP_LOCALE` | `web/src/features/transports/transports.constants.ts` | `'en-GB'` |
+| `REFETCH_INTERVAL_MS` | `web/src/features/transports/transports.constants.ts` | `30_000` |
+| `REFRESH_LOCK_NAME` | `web/src/features/auth/auth.constants.ts` | `'otoqi-refresh'` |
 | Scripts, `api/package.json` | | `build`, `start`, `start:dev`, `lint`, `typecheck`, `test`, `test:e2e` (`vitest run --config vitest.config.e2e.ts`), `release` (`prisma migrate deploy && node dist/database/seed.main.js`) |
 | Scripts, `web/package.json` | | `dev`, `build`, `preview`, `lint`, `typecheck`, `test` (`vitest run`), `e2e` (`playwright test`) |
 
@@ -437,7 +441,8 @@ the prefix and versioning; `DOCS_PATH`; `class ErrorResponse { error: string }`.
 - [ ] **Step 2:** FAIL.
 - [ ] **Step 3:** Install `@nestjs/swagger` (latest stable supporting NestJS 12). `DocumentBuilder`:
   title, a one-line description, version, `addBearerAuth()`, `addCookieAuth(REFRESH_COOKIE.name)`.
-  Annotate the auth controller (`@ApiTags('auth')`, `@ApiOperation`, `@ApiOkResponse({ type:
+  `TokenResponse` becomes a class (an interface leaves no metadata for Swagger to read). Annotate
+  the auth controller (`@ApiTags('auth')`, `@ApiOperation`, `@ApiOkResponse({ type:
   TokenResponse })`, `@ApiNoContentResponse`, `@ApiBadRequestResponse`, `@ApiUnauthorizedResponse`,
   `@ApiTooManyRequestsResponse`, each error with `type: ErrorResponse`, `@ApiCookieAuth` on refresh
   and logout) and the DTOs (`@ApiProperty` with an example: the brief's admin email). No Swagger
