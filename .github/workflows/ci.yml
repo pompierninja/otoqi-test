@@ -65,3 +65,35 @@ jobs:
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -lockfile=readonly
       - run: terraform validate
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [api, web, terraform]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # GitHub's OIDC token, traded for the deployer's through federation
+    # One deploy at a time, never cancelled midway: an older migration never lands after a newer one.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      IMAGE: ${{ vars.GCP_REGISTRY }}/api:${{ github.sha }}
+      REGION: ${{ vars.GCP_REGION }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - run: gcloud auth configure-docker "${IMAGE%%/*}" --quiet
+      - run: docker build --platform linux/amd64 --tag "$IMAGE" api
+      - run: docker push "$IMAGE"
+      # Migrations and the seed run before the new revision takes traffic; a failed run stops here.
+      - run: gcloud run jobs update otoqi-release --image "$IMAGE" --region "$REGION" --project "$PROJECT"
+      - run: gcloud run jobs execute otoqi-release --wait --region "$REGION" --project "$PROJECT"
+      - run: gcloud run deploy otoqi-api --image "$IMAGE" --region "$REGION" --project "$PROJECT"
