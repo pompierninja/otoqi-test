@@ -4,6 +4,7 @@
   block-size: 0.75em;
   border-radius: var(--button-radius);
   background: var(--grey-100);
+  animation: pulse var(--duration-pulse) ease-in-out infinite;
 }
 
 /* Columns of different lengths, as text would be. */
@@ -13,4 +14,11 @@
 
 .skeleton td:nth-child(3n) .bar {
   inline-size: 85%;
+}
+
+/* Opacity alone: it breathes in place and costs the compositor nothing. */
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
 }

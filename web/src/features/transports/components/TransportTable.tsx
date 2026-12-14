@@ -33,7 +33,7 @@ const SORT_ICON: Record<SortOrder, Icon> = {
   [SortOrder.Descending]: CaretDownIcon,
 };
 
-export function TransportTable({ transports, sort, onSortChange }: TransportTableProps) {
+export function TransportTable({ transports, stale, sort, onSortChange }: TransportTableProps) {
   const canUpdateStatus = useCan(Permission.TransportsUpdateStatus);
 
   // A new column starts ascending; the sorted column flips.
@@ -44,7 +44,7 @@ export function TransportTable({ transports, sort, onSortChange }: TransportTabl
 
   return (
     <div className={styles.card}>
-      <table className={styles.table} aria-busy={transports === undefined}>
+      <table className={styles.table} aria-busy={transports === undefined || stale}>
         <thead>
           <tr>
             {COLUMNS.map((key) => {
@@ -68,25 +68,34 @@ export function TransportTable({ transports, sort, onSortChange }: TransportTabl
         {transports === undefined ? (
           <SkeletonRows rows={SKELETON_ROW_COUNT} columns={COLUMNS.length} />
         ) : (
-          <tbody>
-            {transports.map((transport) => (
-              <tr key={transport.id}>
-                <th scope="row">{transport.id}</th>
-                <td>{transport.vehicle_plate}</td>
-                <td>{transport.from_location}</td>
-                <td>{transport.to_location}</td>
-                <td>{transport.driver_name}</td>
-                <td>
-                  {canUpdateStatus ? (
-                    <StatusSelect transport={transport} />
-                  ) : (
-                    <StatusBadge status={transport.status} />
-                  )}
-                </td>
-                <td>{formatScheduledAt(transport.scheduled_at)}</td>
-                <td>{countryName(transport.country)}</td>
-              </tr>
-            ))}
+          <tbody className={styles.rows} data-stale={stale || undefined}>
+            {transports.map((transport) => {
+              const scheduled = formatScheduledAt(transport.scheduled_at);
+              return (
+                <tr key={transport.id}>
+                  <th scope="row" className={styles.code}>
+                    {transport.id}
+                  </th>
+                  <td className={styles.code}>{transport.vehicle_plate}</td>
+                  <td>{transport.from_location}</td>
+                  <td>{transport.to_location}</td>
+                  <td>{transport.driver_name}</td>
+                  <td>
+                    {canUpdateStatus ? (
+                      <StatusSelect transport={transport} />
+                    ) : (
+                      <StatusBadge status={transport.status} />
+                    )}
+                  </td>
+                  <td>
+                    <time dateTime={transport.scheduled_at}>
+                      {scheduled.date} <span className={styles.time}>{scheduled.time}</span>
+                    </time>
+                  </td>
+                  <td>{countryName(transport.country)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         )}
       </table>

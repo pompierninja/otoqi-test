@@ -1,11 +1,20 @@
+/* A toolbar: both filters share a line, and Reset follows them when there is room. */
 .bar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .filter {
-  flex: 1 1 12rem;
-  max-width: 16rem;
+  flex: 1 1 9rem;
+  max-inline-size: 13rem;
+}
+
+/* A compact pill, centred on the fields beside it: it serves them rather than competes. */
+.reset {
+  --button-height: var(--compact-control-height);
+  --button-padding: var(--space-4);
+
+  margin-block-end: calc((var(--control-height) - var(--compact-control-height)) / 2);
 }

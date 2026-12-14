@@ -28,7 +28,7 @@
   inset-inline-start: var(--space-4);
 }
 
-/* The bordered box that TextField and Select compose. */
+/* The bordered box that TextField and ComboBox compose. */
 .box {
   width: 100%;
   height: var(--control-height);
@@ -37,15 +37,32 @@
   border-radius: var(--input-radius);
   background: var(--white);
   color: var(--grey-900);
-  transition: border-color var(--duration-fast);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.box::placeholder {
+  color: var(--grey-600);
 }
 
 .box:hover:not(:disabled) {
   border-color: var(--grey-400);
 }
 
-.box:focus {
+/* As their address fields: the border turns near-black, and a soft halo widens the target. */
+.box:focus-visible {
   border-color: var(--grey-900);
+  outline: none;
+  box-shadow: 0 0 0 var(--focus-halo-width) var(--focus-halo);
+}
+
+.box[aria-invalid='true'] {
+  border-color: var(--red-700);
+}
+
+.box[aria-invalid='true']:focus-visible {
+  box-shadow: 0 0 0 var(--focus-halo-width) var(--error-halo);
 }
 
 .box:disabled {

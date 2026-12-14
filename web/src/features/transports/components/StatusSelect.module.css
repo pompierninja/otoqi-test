@@ -4,6 +4,11 @@
   gap: var(--space-2);
 }
 
+/* The reason wraps within a bounded width, so the column widens a little, not to the message. */
+.failure {
+  max-inline-size: var(--cell-message-width);
+}
+
 .field {
   display: flex;
   align-items: center;
@@ -14,14 +19,18 @@
 .control {
   composes: badge from './StatusBadge.module.css';
   position: relative;
+  min-inline-size: calc(var(--badge-width) + var(--text-sm));
   padding: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
+/* Saving: it shows the status asked for, dimmed, beside a spinner. */
 .control:has(.select:disabled) {
-  opacity: var(--disabled-opacity);
+  opacity: var(--busy-opacity);
 }
 
 .select {
+  inline-size: 100%;
   padding-block: var(--space-1);
   padding-inline: var(--space-3) calc(var(--space-3) + var(--text-sm));
   border: none;
@@ -51,17 +60,17 @@
   pointer-events: none;
 }
 
-/* A fixed slot, so the spinner and the check move nothing as they come and go. */
+/* A fixed slot, an icon wide, so the spinner and the check move nothing as they come and go. */
 .feedback {
   display: inline-flex;
-  inline-size: var(--text-md);
+  inline-size: 1em;
   color: var(--grey-700);
 }
 
 /* Seen long enough to be noticed, then out of the way; the live region keeps the words. */
 .check {
   color: var(--green-500);
-  animation: confirm var(--duration-confirm) ease-out forwards;
+  animation: confirm var(--duration-confirm) var(--ease-out) forwards;
 }
 
 @keyframes confirm {

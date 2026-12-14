@@ -1,9 +1,13 @@
+/* Compact pills: they serve the table rather than compete with it. */
 .pagination {
+  --button-height: var(--compact-control-height);
+  --button-padding: var(--space-4);
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .range {

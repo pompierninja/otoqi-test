@@ -48,8 +48,9 @@ export function StatusSelect({ transport }: StatusSelectProps) {
           </select>
           <CaretDownIcon className={styles.caret} aria-hidden />
         </span>
-        {/* Rendered before it has anything to say: a live region speaks when its content changes. */}
-        <span role="status" className={styles.feedback}>
+        {/* Rendered before it has anything to say: a live region speaks when its content changes.
+            Once saved, it also marks its row, which lights up briefly. */}
+        <span role="status" className={styles.feedback} data-saved={isSuccess || undefined}>
           {isPending && <Spinner />}
           {isSuccess && (
             <>
@@ -61,7 +62,11 @@ export function StatusSelect({ transport }: StatusSelectProps) {
           )}
         </span>
       </div>
-      {error && <Alert>{statusUpdateErrorMessage(error)}</Alert>}
+      {error && (
+        <div className={styles.failure}>
+          <Alert>{statusUpdateErrorMessage(error)}</Alert>
+        </div>
+      )}
     </div>
   );
 }

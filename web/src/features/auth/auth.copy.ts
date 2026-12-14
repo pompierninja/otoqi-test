@@ -1,8 +1,10 @@
 import { Role } from './types/role';
 
 export const LOGIN_COPY = {
+  screen: 'Sign in',
   title: 'Welcome',
   titleKeyWord: 'back',
+  productLine: 'Transport operations',
   email: 'Email',
   emailPlaceholder: 'name@company.com',
   password: 'Password',

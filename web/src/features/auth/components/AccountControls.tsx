@@ -1,3 +1,4 @@
+import { SignOutIcon, UserCircleIcon } from '@phosphor-icons/react';
 import { Alert } from '../../../shared/ui/Alert';
 import { Button } from '../../../shared/ui/Button';
 import { Spinner } from '../../../shared/ui/Spinner';
@@ -13,7 +14,10 @@ export function AccountControls({ role }: AccountControlsProps) {
   return (
     <div className={styles.controls}>
       {isError && <Alert>{AUTH_ERRORS.generic}</Alert>}
-      <span className={styles.role}>{ROLE_LABEL[role]}</span>
+      <span className={styles.role}>
+        <UserCircleIcon className={styles.roleIcon} aria-hidden />
+        {ROLE_LABEL[role]}
+      </span>
       <Button
         type="button"
         variant={ButtonVariant.Outline}
@@ -21,7 +25,7 @@ export function AccountControls({ role }: AccountControlsProps) {
         aria-busy={isPending}
         onClick={() => logOut()}
       >
-        {isPending && <Spinner />}
+        {isPending ? <Spinner /> : <SignOutIcon aria-hidden />}
         {isPending ? LOGOUT_COPY.loggingOut : LOGOUT_COPY.logOut}
       </Button>
     </div>

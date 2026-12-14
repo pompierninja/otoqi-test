@@ -124,6 +124,12 @@ function rowIds(): (string | null)[] {
   return screen.getAllByRole('rowheader').map((cell) => cell.textContent);
 }
 
+// The date, then the time and zone, as the cell reads them.
+function scheduledText(iso: string): string {
+  const { date, time } = formatScheduledAt(iso);
+  return `${date} ${time}`;
+}
+
 function titleWithTotal(total: number): string {
   return `${TRANSPORTS_COPY.title} ${total}`;
 }
@@ -175,7 +181,7 @@ describe('TransportsPage', () => {
       FIRST.to_location,
       FIRST.driver_name,
       STATUS_LABEL[FIRST.status],
-      formatScheduledAt(FIRST.scheduled_at),
+      scheduledText(FIRST.scheduled_at),
       countryName(FIRST.country),
     ]);
     expect(rowIds()).toEqual(TRANSPORTS.map(({ id }) => id));

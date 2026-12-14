@@ -3,6 +3,8 @@ import { TransportStatus } from './types/transportStatus';
 
 export const TRANSPORTS_COPY = {
   title: 'Transports',
+  description: (seconds: number) =>
+    `Refreshed every ${seconds} seconds. Times are in your time zone.`,
   statusFilter: 'Status',
   countryFilter: 'Country',
   all: 'All',

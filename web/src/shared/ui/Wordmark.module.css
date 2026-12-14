@@ -1,5 +1,8 @@
+/* Their logotype's heavy, widely set capitals, in text: no logo file is copied. */
 .wordmark {
   color: var(--red-500);
   font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-heavy);
+  line-height: 1;
+  letter-spacing: var(--tracking-wordmark);
 }

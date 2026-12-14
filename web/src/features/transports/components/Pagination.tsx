@@ -1,3 +1,4 @@
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { Button } from '../../../shared/ui/Button';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
 import { rangeLabel } from '../helpers/rangeLabel';
@@ -21,6 +22,7 @@ export function Pagination({ pageIndex, total, nextCursor, onPrevious, onNext }:
         disabled={pageIndex === 0}
         onClick={onPrevious}
       >
+        <CaretLeftIcon aria-hidden />
         {PAGINATION_COPY.previous}
       </Button>
       <Button
@@ -30,6 +32,7 @@ export function Pagination({ pageIndex, total, nextCursor, onPrevious, onNext }:
         onClick={handleNext}
       >
         {PAGINATION_COPY.next}
+        <CaretRightIcon aria-hidden />
       </Button>
     </nav>
   );

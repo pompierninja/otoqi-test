@@ -1,11 +1,16 @@
+/* One width for every status, so a column of badges reads as one column. */
 .badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--badge-width);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--button-radius);
   background: var(--tone-tint);
   color: var(--tone-ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+  letter-spacing: normal;
 }
 
 /* Toned text on a faint tint of its tone; a tone too light for text is darkened to clear 4.5:1. */

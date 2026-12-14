@@ -75,14 +75,16 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           ))}
         </ComboBox>
       </div>
-      <Button
-        type="button"
-        variant={ButtonVariant.Outline}
-        disabled={!isFiltered(filters)}
-        onClick={handleReset}
-      >
-        {TRANSPORTS_COPY.reset}
-      </Button>
+      <div className={styles.reset}>
+        <Button
+          type="button"
+          variant={ButtonVariant.Outline}
+          disabled={!isFiltered(filters)}
+          onClick={handleReset}
+        >
+          {TRANSPORTS_COPY.reset}
+        </Button>
+      </div>
     </div>
   );
 }

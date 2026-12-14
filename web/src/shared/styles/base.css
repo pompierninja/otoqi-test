@@ -6,6 +6,8 @@
 
 :root {
   color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -14,8 +16,14 @@ body {
   color: var(--grey-900);
   font-family: var(--font-sans);
   font-size: var(--text-md);
+  /* The display cut for titles, the text cut for body text: the face has an optical size axis. */
+  font-optical-sizing: auto;
+  font-kerning: normal;
   line-height: var(--leading-normal);
   letter-spacing: var(--tracking-tight);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 h1,
@@ -31,9 +39,27 @@ select {
   letter-spacing: inherit;
 }
 
+input {
+  caret-color: var(--red-500);
+}
+
+::selection {
+  background: var(--red-100);
+  color: var(--grey-900);
+}
+
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--grey-900);
   outline-offset: var(--focus-ring-offset);
+  animation: focus-in var(--duration-fast) var(--ease-out);
+}
+
+/* The ring closes in on what took the focus, so the eye finds it. */
+@keyframes focus-in {
+  from {
+    outline-color: transparent;
+    outline-offset: calc(var(--focus-ring-offset) * 3);
+  }
 }
 
 /* Every effect stops: a spinner stands still, a check stays, their words carry the state. */
