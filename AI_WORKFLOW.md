@@ -13,7 +13,7 @@ the design changed where my answer differed from the draft. A few of those calls
 - **Prisma over Kysely.** I have to explain every line in a demo, so the ORM I know wins over a
   lighter one I do not.
 - **Permissions, not role checks.** A user has one role, but routes and the UI check permissions
-  read from one matrix, so a new role or right is one line.
+  read from one matrix: a new right is one line, a new role one migration and one line.
 - **Authentication and authorization apart.** Who you are and what you may do change for different
   reasons, so they live in separate modules with separate guards.
 - **A tree that shows intent.** Nest and React conventions, one folder per kind of thing.
@@ -54,8 +54,9 @@ chosen on purpose, not an oversight.
 
 ## 5. A plan in reviewable blocks
 
-The [implementation plan](docs/superpowers/plans/) splits the work into thirteen blocks, each one
-pull request small enough to review in one sitting. It fixes the names, signatures, constants and
+The [implementation plan](docs/superpowers/plans/) splits the work into blocks, each one
+pull request small enough to review in one sitting. It started with thirteen; pagination (6b) and
+a polish pass (9b) came in along the way. It fixes the names, signatures, constants and
 tests once, so blocks written separately fit together.
 
 ## 6. One agent per block
@@ -72,12 +73,14 @@ pull request, it:
 ## 7. Review, iterate, merge
 
 - The main Claude session checks the pull request first: CI green, nothing outside the block.
-- I review it myself, line by line, and leave my comments on GitHub. I then ask Claude to read them:
-  for each one it proposes and applies a fix, or says why not, answers the thread in one line and
-  resolves it. A targeted fix is folded into the commit it belongs to, so the history stays clean.
+- I review the blocks where the risk is (authentication, sessions, the web app's architecture) on
+  GitHub and leave my comments there. I then ask Claude to read them: for each one it proposes and
+  applies a fix, or says why not, answers the thread in one line and resolves it. A targeted fix is folded into the commit it belongs to, so the history stays clean.
   On block 1, for example, I asked for a 403 message built from the roles allowed rather than a
   fixed string, and for the database settings split into separate variables; both were applied
-  and their threads closed. The loop repeats until I approve.
+  and their threads closed. The loop repeats until I approve. Docs and mechanical pull requests
+  merge after a skim once CI is green. A staff-level review agent then read the whole repository,
+  and its findings went into dedicated pull requests.
 - I merge with "Rebase and merge", so each reviewed commit lands on `main` as written. After the
   first commit, nothing reaches `main` without a pull request; agents push only their own branch.
 

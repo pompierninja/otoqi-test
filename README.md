@@ -39,7 +39,7 @@ second.
 
 |  |  |
 |---|---|
-| **Two roles, one matrix** | Viewers read; admins also update statuses. Routes check permissions, never role names, so a new role is one line. |
+| **Two roles, one matrix** | Viewers read; admins also update statuses. Routes check permissions, never role names: a new right is one line, a new role one migration and one line. |
 | **Sessions you can revoke** | A one-hour JWT bound to a session row, and a rotating refresh token in an httpOnly cookie: a logout, or a replayed refresh token, ends both at once. |
 | **The brief's contract, versioned** | Every endpoint lives under `/api/v1`, with the brief's payloads, status codes and error bodies. |
 | **Built to be read** | Small blocks, one pull request each, tests at every level, every choice recorded with the alternative it beat. |
@@ -490,10 +490,15 @@ Once the `api`, `web` and `terraform` checks pass, the `deploy` job of
 3. only then rolls the `otoqi-api` service out to the same image; the new revision takes the
    traffic once it has started.
 
-A failed release stops the deploy, and the service keeps its current revision. Merges deploy one at
-a time, in order, and a pull request never deploys: the federation admits `main` only.
+A failed release stops the deploy, and the service keeps its current revision. Deploys never run in
+parallel and are never cancelled midway; a merge that lands while one runs waits, and a newer one
+replaces it in the queue, which is harmless since each image holds every earlier change. A pull
+request never deploys: the federation admits `main` only.
 
-Netlify builds the web app on its own, with no token in GitHub: in `web/`, the typecheck, the tests
+Netlify builds the web app on its own, with no token in GitHub, so the web app can go live a few
+minutes before the API it calls. A change to the contract therefore ships in two steps (expand,
+then contract): the API first accepts and sends both forms, the web app moves, then the old form
+goes. Netlify builds: in `web/`, the typecheck, the tests
 and the build, then it publishes `dist/` and forwards `/api/*` to the service, as
 [`netlify.toml`](netlify.toml) says. The files it serves carry a `'self'`-only Content Security
 Policy, whose styles also admit, by its hash, the one stylesheet React Aria injects; the API's
@@ -551,7 +556,7 @@ netlify.toml             Netlify: the web app's build, the /api proxy, the secur
 
 ## Roadmap
 
-Built in sixteen blocks, one pull request each, every one reviewed before it is merged.
+Built in sixteen blocks, one pull request each, every one checked by CI and the main session before it is merged; the risky ones reviewed on GitHub.
 
 | | Block | |
 |:---:|:---:|---|
@@ -570,7 +575,7 @@ Built in sixteen blocks, one pull request each, every one reviewed before it is 
 | ✅ | 9b | Polish: feedback states, searchable filters, motion, responsive, accessibility |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
 | ✅ | 11 | Infrastructure: Terraform for Cloud Run, Cloud SQL and secrets |
-| ⏳ | 12 | Delivery: deploy on every push to `main`, Netlify, first release |
+| ✅ | 12 | Delivery: deploy on every push to `main`, Netlify, first release |
 
 ## Decisions and scope
 
