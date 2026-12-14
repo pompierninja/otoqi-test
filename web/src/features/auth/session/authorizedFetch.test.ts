@@ -1,0 +1,105 @@
+import { HttpResponse, http as mockHttp } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+import { API_BASE, HttpStatus } from '../../../shared/api/api.constants';
+import { emptyResponse } from '../../../test/emptyResponse';
+import { server } from '../../../test/server';
+import { authApi } from '../api/authApi';
+import { AUTHORIZATION_HEADER, AuthPath, BEARER_SCHEME } from '../auth.constants';
+import { Permission } from '../types/permission';
+import { Role } from '../types/role';
+import type { Session } from '../types/session';
+import { authorizedFetch } from './authorizedFetch';
+import { getSession, setSession } from './sessionStore';
+
+const PATH = '/resource';
+const RESOURCE_URL = `${API_BASE}${PATH}`;
+const REFRESH_URL = `${API_BASE}${AuthPath.Refresh}`;
+const LOGIN_URL = `${API_BASE}${AuthPath.Login}`;
+const RESOURCE = { id: 'TRP-001' };
+const EMAIL = 'admin@otoqi.com';
+const WRONG_PASSWORD = 'wrong-password';
+const STALE_SESSION: Session = {
+  token: 'stale-token',
+  role: Role.Viewer,
+  permissions: [Permission.TransportsRead],
+};
+const FRESH_SESSION: Session = { ...STALE_SESSION, token: 'fresh-token' };
+
+function unauthorized() {
+  return emptyResponse(HttpStatus.Unauthorized);
+}
+
+function acceptingOnly(token: string) {
+  return vi.fn(({ request }: { request: Request }) =>
+    request.headers.get(AUTHORIZATION_HEADER) === `${BEARER_SCHEME} ${token}`
+      ? HttpResponse.json(RESOURCE)
+      : unauthorized(),
+  );
+}
+
+describe('authorizedFetch', () => {
+  it('retries once after refreshing on a 401', async () => {
+    setSession(STALE_SESSION);
+    const resource = acceptingOnly(FRESH_SESSION.token);
+    const refresh = vi.fn(() => HttpResponse.json(FRESH_SESSION));
+    server.use(mockHttp.get(RESOURCE_URL, resource), mockHttp.post(REFRESH_URL, refresh));
+
+    await expect(authorizedFetch(PATH)).resolves.toEqual(RESOURCE);
+
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(resource).toHaveBeenCalledTimes(2);
+    expect(getSession()).toEqual(FRESH_SESSION);
+  });
+
+  it('refreshes once for two concurrent 401s', async () => {
+    setSession(STALE_SESSION);
+    const refresh = vi.fn(() => HttpResponse.json(FRESH_SESSION));
+    server.use(
+      mockHttp.get(RESOURCE_URL, acceptingOnly(FRESH_SESSION.token)),
+      mockHttp.post(REFRESH_URL, refresh),
+    );
+
+    await expect(Promise.all([authorizedFetch(PATH), authorizedFetch(PATH)])).resolves.toEqual([
+      RESOURCE,
+      RESOURCE,
+    ]);
+
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('treats a second 401 as final', async () => {
+    setSession(STALE_SESSION);
+    const resource = vi.fn(unauthorized);
+    const refresh = vi.fn(() => HttpResponse.json(FRESH_SESSION));
+    server.use(mockHttp.get(RESOURCE_URL, resource), mockHttp.post(REFRESH_URL, refresh));
+
+    await expect(authorizedFetch(PATH)).rejects.toMatchObject({
+      status: HttpStatus.Unauthorized,
+    });
+
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(resource).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears the session when the refresh is refused', async () => {
+    setSession(STALE_SESSION);
+    server.use(mockHttp.get(RESOURCE_URL, unauthorized), mockHttp.post(REFRESH_URL, unauthorized));
+
+    await expect(authorizedFetch(PATH)).rejects.toMatchObject({
+      status: HttpStatus.Unauthorized,
+    });
+
+    expect(getSession()).toBeNull();
+  });
+
+  it('does not refresh when the login itself answers 401', async () => {
+    const refresh = vi.fn(() => HttpResponse.json(FRESH_SESSION));
+    server.use(mockHttp.post(LOGIN_URL, unauthorized), mockHttp.post(REFRESH_URL, refresh));
+
+    await expect(authApi.login(EMAIL, WRONG_PASSWORD)).rejects.toMatchObject({
+      status: HttpStatus.Unauthorized,
+    });
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
