@@ -78,6 +78,10 @@ These hold for every block and are what a review checks first.
   key factory. A component never calls an api module or `fetch` and never holds loading or error
   state by hand.
 - A mutation updates or invalidates the queries it changes.
+- A hook's result is destructured where it is used, and a mutation's `mutate` is renamed to the
+  action it performs: `const { mutate: logIn, isPending, error } = useLogin()`, then `logIn(…)`.
+- Data a parent already holds, non-null, goes down as a prop rather than being read again through
+  `?.`: `App` passes the session's role to `AppShell` and `AccountControls`.
 - Components render. Logic that is not React (formatting, sorting, mapping an error to a message) is
   a pure function in the feature's `helpers/`, one per file, unit-tested.
 - Client state stays local (`useState`); shared, it is a store read with `useSyncExternalStore`, as
@@ -596,7 +600,7 @@ web/
 
 | Convenience | Call sites |
 |---|---|
-| `useSession(): Session \| null` | `App` (login or shell), the top bar |
+| `useSession(): Session \| null` | `App`: login or shell, and the role it passes down |
 | `useLogin()`, `useLogout()` | `LoginPage`, the top bar's "Log out" |
 | `useCan(permission): boolean` | the row's status cell: `StatusSelect` or `StatusBadge`, no role named |
 | `transportKeys.all`, `transportKeys.list(filters)` | `useTransports` reads `list`, the mutation invalidates `all` |
