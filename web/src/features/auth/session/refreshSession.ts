@@ -1,7 +1,7 @@
 import { authApi } from '../api/authApi';
 import { REFRESH_LOCK_NAME } from '../auth.constants';
 import type { Session } from '../types/session';
-import { clearSession, setSession } from './sessionStore';
+import { endSession, setSession } from './sessionStore';
 
 let inFlight: Promise<Session> | null = null;
 
@@ -20,7 +20,7 @@ async function refreshAndStore(): Promise<Session> {
     setSession(session);
     return session;
   } catch (error) {
-    clearSession();
+    endSession();
     throw error;
   }
 }

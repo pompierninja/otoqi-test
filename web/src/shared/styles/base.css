@@ -35,3 +35,13 @@ select {
   outline: var(--focus-ring-width) solid var(--grey-900);
   outline-offset: var(--focus-ring-offset);
 }
+
+/* Every effect stops: a spinner stands still, a check stays, their words carry the state. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

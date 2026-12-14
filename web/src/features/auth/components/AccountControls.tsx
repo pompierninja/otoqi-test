@@ -1,5 +1,6 @@
+import { Alert } from '../../../shared/ui/Alert';
 import { Button } from '../../../shared/ui/Button';
-import { ErrorMessage } from '../../../shared/ui/ErrorMessage';
+import { Spinner } from '../../../shared/ui/Spinner';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
 import { AUTH_ERRORS, LOGOUT_COPY, ROLE_LABEL } from '../auth.copy';
 import { useLogout } from '../hooks/useLogout';
@@ -11,15 +12,17 @@ export function AccountControls({ role }: AccountControlsProps) {
 
   return (
     <div className={styles.controls}>
-      {isError && <ErrorMessage>{AUTH_ERRORS.generic}</ErrorMessage>}
+      {isError && <Alert>{AUTH_ERRORS.generic}</Alert>}
       <span className={styles.role}>{ROLE_LABEL[role]}</span>
       <Button
         type="button"
         variant={ButtonVariant.Outline}
         disabled={isPending}
+        aria-busy={isPending}
         onClick={() => logOut()}
       >
-        {LOGOUT_COPY.logOut}
+        {isPending && <Spinner />}
+        {isPending ? LOGOUT_COPY.loggingOut : LOGOUT_COPY.logOut}
       </Button>
     </div>
   );

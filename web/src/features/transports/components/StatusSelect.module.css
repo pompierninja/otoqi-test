@@ -1,7 +1,13 @@
 .cell {
   display: grid;
   justify-items: start;
-  gap: var(--space-1);
+  gap: var(--space-2);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* For an admin the badge is the select: its closed face wears the tone of its value. */
@@ -43,4 +49,27 @@
   margin-block: auto;
   font-size: var(--text-sm);
   pointer-events: none;
+}
+
+/* A fixed slot, so the spinner and the check move nothing as they come and go. */
+.feedback {
+  display: inline-flex;
+  inline-size: var(--text-md);
+  color: var(--grey-700);
+}
+
+/* Seen long enough to be noticed, then out of the way; the live region keeps the words. */
+.check {
+  color: var(--green-500);
+  animation: confirm var(--duration-confirm) ease-out forwards;
+}
+
+@keyframes confirm {
+  80% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
 }

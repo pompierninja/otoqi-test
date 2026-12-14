@@ -5,6 +5,7 @@ import { Select } from '../../../shared/ui/Select';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
 import { countryName } from '../helpers/countryName';
 import { findOption } from '../helpers/findOption';
+import { isFiltered } from '../helpers/isFiltered';
 import { TRANSPORT_STATUSES } from '../transports.constants';
 import { STATUS_LABEL, TRANSPORTS_COPY } from '../transports.copy';
 import { Country } from '../types/country';
@@ -16,8 +17,6 @@ const COUNTRIES = Object.values(Country);
 const ALL = '';
 
 export function FilterBar({ filters, onChange }: FilterBarProps) {
-  const isFiltered = filters.status !== undefined || filters.country !== undefined;
-
   function handleStatusChange(event: ChangeEvent<HTMLSelectElement>): void {
     onChange({ ...filters, status: findOption(TRANSPORT_STATUSES, event.target.value) });
   }
@@ -65,7 +64,7 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
       <Button
         type="button"
         variant={ButtonVariant.Outline}
-        disabled={!isFiltered}
+        disabled={!isFiltered(filters)}
         onClick={handleReset}
       >
         {TRANSPORTS_COPY.reset}

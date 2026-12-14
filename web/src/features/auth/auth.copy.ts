@@ -9,10 +9,12 @@ export const LOGIN_COPY = {
   passwordPlaceholder: 'Your password',
   submit: 'Sign in',
   submitting: 'Signing in…',
+  sessionEnded: 'Your session has ended. Please sign in again.',
 } as const;
 
 export const LOGOUT_COPY = {
   logOut: 'Log out',
+  loggingOut: 'Logging out…',
 } as const;
 
 export const AUTH_ERRORS = {

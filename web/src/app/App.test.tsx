@@ -103,6 +103,27 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
   });
 
+  it('shows no notice on a first visit', async () => {
+    server.use(mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)));
+    renderApp();
+
+    expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+    expect(screen.queryByText(LOGIN_COPY.sessionEnded)).not.toBeInTheDocument();
+  });
+
+  it('tells a user whose session ended to sign in again', async () => {
+    // The boot restores a session; the API then refuses its token and its renewal.
+    server.use(
+      mockHttp.post(REFRESH_URL, () => HttpResponse.json(ADMIN_SESSION), { once: true }),
+      mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)),
+      mockHttp.get(TRANSPORTS_URL, () => emptyResponse(HttpStatus.Unauthorized)),
+    );
+    renderApp();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(LOGIN_COPY.sessionEnded);
+    expect(screen.getByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+  });
+
   it('returns to the login page after logout', async () => {
     restoreAdminSession();
     const logout = vi.fn(() => emptyResponse(HttpStatus.NoContent));
@@ -113,6 +134,7 @@ describe('App', () => {
     await user.click(await screen.findByRole('button', { name: LOGOUT_COPY.logOut }));
 
     expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+    expect(screen.queryByText(LOGIN_COPY.sessionEnded)).not.toBeInTheDocument();
     expect(logout).toHaveBeenCalledOnce();
   });
 
