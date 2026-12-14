@@ -1,5 +1,5 @@
+import type { PagePosition } from '../../../common/pagination/types/page-position.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
-import type { PagePosition } from './page-position.js';
 import type { TransportField } from './transport-field.js';
 import type { TransportFilters } from './transport-filters.js';
 

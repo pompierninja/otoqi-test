@@ -23,26 +23,18 @@ import {
 import type { Request, Response } from 'express';
 import { ERROR_MESSAGES } from '../../common/errors/error-messages.js';
 import { ErrorResponse } from '../../common/errors/error.response.js';
+import { parseCursor } from '../../common/pagination/page-cursor.js';
+import { setPageHeaders } from '../../common/pagination/page-headers.js';
+import { LINK_HEADER, TOTAL_COUNT_HEADER } from '../../common/pagination/pagination.constants.js';
 import { RequirePermission } from '../authorization/decorators/require-permission.decorator.js';
 import { Permission } from '../authorization/permission.enum.js';
 import { rolesGranting } from '../authorization/role-permissions.js';
 import { ListTransportsQuery } from './dto/list-transports.query.js';
 import { TransportResponse } from './dto/transport.response.js';
 import { UpdateTransportStatusDto } from './dto/update-transport-status.dto.js';
-import { formatCursor, parseCursor } from './page-cursor.js';
-import {
-  LINK_HEADER,
-  TOTAL_COUNT_HEADER,
-  TRANSPORT_ID_PARAM,
-  TRANSPORTS_ROUTE,
-} from './transports.constants.js';
+import { isSortValue } from './sort-value.js';
+import { TRANSPORT_ID_PARAM, TRANSPORTS_ROUTE } from './transports.constants.js';
 import { TransportsService } from './transports.service.js';
-
-const CURSOR_PARAM = 'cursor' satisfies keyof ListTransportsQuery;
-// RFC 8288's registered relation for the page that follows.
-const NEXT_RELATION = 'next';
-// URL parses absolute URLs only: this origin is added to read the request's path, then dropped.
-const PLACEHOLDER_ORIGIN = 'http://placeholder.invalid';
 
 @ApiTags(TRANSPORTS_ROUTE)
 @ApiBearerAuth()
@@ -82,17 +74,16 @@ export class TransportsController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<TransportResponse[]> {
-    const after = cursor === undefined ? undefined : parseCursor(cursor, query.sort);
+    const after =
+      cursor === undefined
+        ? undefined
+        : parseCursor(cursor, (value) => isSortValue(query.sort, value));
     if (after === null) {
       throw new BadRequestException(ERROR_MESSAGES.invalidCursor);
     }
-    const { transports, total, hasNext } = await this.transports.list({ ...query, after });
-    response.setHeader(TOTAL_COUNT_HEADER, total);
-    if (hasNext) {
-      const next = formatCursor(transports[transports.length - 1], query.sort);
-      response.setHeader(LINK_HEADER, nextLink(request.originalUrl, next));
-    }
-    return transports;
+    const page = await this.transports.list({ ...query, after });
+    setPageHeaders(response, request, page, query.sort);
+    return page.items;
   }
 
   @RequirePermission(Permission.TransportsUpdateStatus)
@@ -118,12 +109,4 @@ export class TransportsController {
     }
     return transport;
   }
-}
-
-// This request again with the next cursor. Only its path and query are kept, never a host, which
-// the client controls: the reference is root-relative, as RFC 8288 allows.
-function nextLink(requestUrl: string, cursor: string): string {
-  const url = new URL(requestUrl, PLACEHOLDER_ORIGIN);
-  url.searchParams.set(CURSOR_PARAM, cursor);
-  return `<${url.pathname}${url.search}>; rel="${NEXT_RELATION}"`;
 }

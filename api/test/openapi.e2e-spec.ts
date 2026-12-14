@@ -4,10 +4,9 @@ import type { OpenAPIObject, SecuritySchemeObject } from '@nestjs/swagger';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API_ROOT, DOCS_JSON_PATH, DOCS_PATH } from '../src/app.constants.js';
+import { LINK_HEADER, TOTAL_COUNT_HEADER } from '../src/common/pagination/pagination.constants.js';
 import { AuthPath, REFRESH_COOKIE } from '../src/modules/auth/auth.constants.js';
 import {
-  LINK_HEADER,
-  TOTAL_COUNT_HEADER,
   TRANSPORT_ID_PARAM,
   TRANSPORTS_ROUTE,
 } from '../src/modules/transports/transports.constants.js';
