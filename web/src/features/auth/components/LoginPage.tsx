@@ -1,23 +1,30 @@
 import { EnvelopeSimpleIcon, LockIcon } from '@phosphor-icons/react';
-import { useState, type SubmitEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
+import { Alert } from '../../../shared/ui/Alert';
 import { Button } from '../../../shared/ui/Button';
-import { ErrorMessage } from '../../../shared/ui/ErrorMessage';
+import { Spinner } from '../../../shared/ui/Spinner';
 import { TextField } from '../../../shared/ui/TextField';
-import { ButtonVariant } from '../../../shared/ui/ui.constants';
+import { AlertTone, ButtonVariant } from '../../../shared/ui/ui.constants';
 import { Wordmark } from '../../../shared/ui/Wordmark';
-import { LOGIN_COPY } from '../auth.copy';
+import { AUTH_ERRORS, LOGIN_COPY } from '../auth.copy';
 import { loginErrorMessage } from '../helpers/loginErrorMessage';
 import { useLogin } from '../hooks/useLogin';
+import { useSessionEnded } from '../session/sessionStore';
 import styles from './LoginPage.module.css';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const emailRef = useRef<HTMLInputElement>(null);
+  const sessionEnded = useSessionEnded();
   const { mutate: logIn, isPending, error } = useLogin();
+  const errorMessage = error && loginErrorMessage(error);
+  const credentialsRejected = errorMessage === AUTH_ERRORS.invalidCredentials;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
-    logIn({ email, password });
+    // The submit button was disabled while pending, so focus would otherwise be lost.
+    logIn({ email, password }, { onError: () => emailRef.current?.focus() });
   }
 
   return (
@@ -27,14 +34,19 @@ export function LoginPage() {
         <h1 className={styles.title}>
           {LOGIN_COPY.title} <strong className={styles.keyWord}>{LOGIN_COPY.titleKeyWord}</strong>
         </h1>
+        {sessionEnded && !errorMessage && (
+          <Alert tone={AlertTone.Info}>{LOGIN_COPY.sessionEnded}</Alert>
+        )}
         <form className={styles.form} onSubmit={handleSubmit}>
           <TextField
+            ref={emailRef}
             label={LOGIN_COPY.email}
             icon={EnvelopeSimpleIcon}
             type="email"
             autoComplete="username"
             placeholder={LOGIN_COPY.emailPlaceholder}
             required
+            aria-invalid={credentialsRejected}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
@@ -45,13 +57,20 @@ export function LoginPage() {
             autoComplete="current-password"
             placeholder={LOGIN_COPY.passwordPlaceholder}
             required
+            aria-invalid={credentialsRejected}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <Button type="submit" variant={ButtonVariant.Primary} disabled={isPending}>
+          <Button
+            type="submit"
+            variant={ButtonVariant.Primary}
+            disabled={isPending}
+            aria-busy={isPending}
+          >
+            {isPending && <Spinner />}
             {isPending ? LOGIN_COPY.submitting : LOGIN_COPY.submit}
           </Button>
-          {error && <ErrorMessage>{loginErrorMessage(error)}</ErrorMessage>}
+          {errorMessage && <Alert>{errorMessage}</Alert>}
         </form>
       </div>
     </main>

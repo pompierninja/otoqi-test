@@ -1,4 +1,5 @@
 import { CaretDownIcon, CaretUpDownIcon, CaretUpIcon, type Icon } from '@phosphor-icons/react';
+import { SkeletonRows } from '../../../shared/ui/SkeletonRows';
 import { useCan } from '../../auth/hooks/useCan';
 import { Permission } from '../../auth/types/permission';
 import { countryName } from '../helpers/countryName';
@@ -24,6 +25,9 @@ const COLUMNS: readonly SortKey[] = [
   'country',
 ];
 
+// About a screenful: enough to fill the card before the data arrives.
+const SKELETON_ROW_COUNT = 10;
+
 const SORT_ICON: Record<SortOrder, Icon> = {
   [SortOrder.Ascending]: CaretUpIcon,
   [SortOrder.Descending]: CaretDownIcon,
@@ -40,7 +44,7 @@ export function TransportTable({ transports, sort, onSortChange }: TransportTabl
 
   return (
     <div className={styles.card}>
-      <table className={styles.table}>
+      <table className={styles.table} aria-busy={transports === undefined}>
         <thead>
           <tr>
             {COLUMNS.map((key) => {
@@ -61,26 +65,30 @@ export function TransportTable({ transports, sort, onSortChange }: TransportTabl
             })}
           </tr>
         </thead>
-        <tbody>
-          {transports.map((transport) => (
-            <tr key={transport.id}>
-              <th scope="row">{transport.id}</th>
-              <td>{transport.vehicle_plate}</td>
-              <td>{transport.from_location}</td>
-              <td>{transport.to_location}</td>
-              <td>{transport.driver_name}</td>
-              <td>
-                {canUpdateStatus ? (
-                  <StatusSelect transport={transport} />
-                ) : (
-                  <StatusBadge status={transport.status} />
-                )}
-              </td>
-              <td>{formatScheduledAt(transport.scheduled_at)}</td>
-              <td>{countryName(transport.country)}</td>
-            </tr>
-          ))}
-        </tbody>
+        {transports === undefined ? (
+          <SkeletonRows rows={SKELETON_ROW_COUNT} columns={COLUMNS.length} />
+        ) : (
+          <tbody>
+            {transports.map((transport) => (
+              <tr key={transport.id}>
+                <th scope="row">{transport.id}</th>
+                <td>{transport.vehicle_plate}</td>
+                <td>{transport.from_location}</td>
+                <td>{transport.to_location}</td>
+                <td>{transport.driver_name}</td>
+                <td>
+                  {canUpdateStatus ? (
+                    <StatusSelect transport={transport} />
+                  ) : (
+                    <StatusBadge status={transport.status} />
+                  )}
+                </td>
+                <td>{formatScheduledAt(transport.scheduled_at)}</td>
+                <td>{countryName(transport.country)}</td>
+              </tr>
+            ))}
+          </tbody>
+        )}
       </table>
     </div>
   );

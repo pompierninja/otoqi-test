@@ -37,4 +37,19 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(refresh).not.toHaveBeenCalled();
   });
+
+  it('announces a sign-in error as an alert and focuses the first field', async () => {
+    server.use(mockHttp.post(LOGIN_URL, () => emptyResponse(HttpStatus.Unauthorized)));
+    const user = userEvent.setup();
+    renderWithProviders(<LoginPage />);
+    const email = screen.getByLabelText(LOGIN_COPY.email);
+
+    await user.type(email, EMAIL);
+    await user.type(screen.getByLabelText(LOGIN_COPY.password), PASSWORD);
+    await user.click(screen.getByRole('button', { name: LOGIN_COPY.submit }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_ERRORS.invalidCredentials);
+    expect(email).toHaveFocus();
+    expect(email).toBeInvalid();
+  });
 });

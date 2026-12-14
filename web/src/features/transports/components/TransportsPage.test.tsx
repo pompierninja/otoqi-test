@@ -400,6 +400,79 @@ describe('TransportsPage', () => {
     expect(select).toHaveValue(FIRST.status);
   });
 
+  it('confirms a status change on its row', async () => {
+    const newStatus = TransportStatus.Finish;
+    const transports = [...TRANSPORTS];
+    serveTransports(transports);
+    server.use(
+      mockHttp.patch(TRANSPORT_URL, () => {
+        transports[0] = { ...FIRST, status: newStatus };
+        return HttpResponse.json(transports[0]);
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: ADMIN_SESSION });
+    const select = await screen.findByRole('combobox', {
+      name: TRANSPORTS_COPY.statusOf(FIRST.id),
+    });
+    // A live region is announced when its content changes, so it is there, empty, beforehand.
+    const confirmation = within(rowOf(FIRST.id)).getByRole('status');
+
+    expect(confirmation).toBeEmptyDOMElement();
+
+    await user.selectOptions(select, STATUS_LABEL[newStatus]);
+
+    await waitFor(() =>
+      expect(confirmation).toHaveTextContent(
+        TRANSPORTS_COPY.statusSaved(FIRST.id, STATUS_LABEL[newStatus]),
+      ),
+    );
+    expect(select).toHaveValue(newStatus);
+  });
+
+  it('shows skeleton rows while the list first loads', async () => {
+    // The list waits for the test's go, so its first load can be seen.
+    let answerList = (): void => undefined;
+    const listAnswered = new Promise<void>((resolve) => {
+      answerList = resolve;
+    });
+    serveTransports(TRANSPORTS);
+    server.use(
+      // Answers nothing, so the request goes on to the list above once let through.
+      mockHttp.get(TRANSPORTS_URL, async () => {
+        await listAnswered;
+      }),
+    );
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+
+    expect(screen.getByRole('table', { busy: true })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(TRANSPORTS_COPY.loading);
+    expect(screen.queryByRole('rowheader')).not.toBeInTheDocument();
+
+    answerList();
+
+    expect(await screen.findByRole('rowheader', { name: FIRST.id })).toBeVisible();
+    expect(screen.getByRole('table', { busy: false })).toBeVisible();
+  });
+
+  it('offers to reset the filters when nothing matches', async () => {
+    const sentQueries = serveTransports(TRANSPORTS);
+    const user = userEvent.setup();
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+    await screen.findByRole('rowheader', { name: FIRST.id });
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: TRANSPORTS_COPY.statusFilter }),
+      STATUS_LABEL[TransportStatus.Finish],
+    );
+    expect(await screen.findByText(TRANSPORTS_COPY.noMatch)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: TRANSPORTS_COPY.resetFilters }));
+
+    expect(await screen.findByRole('rowheader', { name: FIRST.id })).toBeVisible();
+    expect(sentQueries.at(-1)).toEqual(FIRST_PAGE_QUERY);
+  });
+
   it('shows the empty state', async () => {
     serveTransports([]);
     renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
@@ -407,6 +480,9 @@ describe('TransportsPage', () => {
     expect(await screen.findByText(TRANSPORTS_COPY.empty)).toBeVisible();
     expect(screen.getByRole('heading', { name: titleWithTotal(0) })).toBeVisible();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: TRANSPORTS_COPY.resetFilters }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the error state when the total is missing', async () => {

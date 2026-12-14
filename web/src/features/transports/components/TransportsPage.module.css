@@ -18,14 +18,3 @@
   color: var(--red-500);
   font-weight: var(--weight-bold);
 }
-
-.notice {
-  color: var(--grey-700);
-}
-
-.failure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-}

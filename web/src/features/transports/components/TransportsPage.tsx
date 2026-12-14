@@ -1,7 +1,12 @@
+import { FunnelSimpleXIcon, TruckIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
+import { Alert } from '../../../shared/ui/Alert';
 import { Button } from '../../../shared/ui/Button';
-import { ErrorMessage } from '../../../shared/ui/ErrorMessage';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { Spinner } from '../../../shared/ui/Spinner';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
+import { VisuallyHidden } from '../../../shared/ui/VisuallyHidden';
+import { isFiltered } from '../helpers/isFiltered';
 import { useTransports } from '../hooks/useTransports';
 import { DEFAULT_SORT, PAGE_SIZE } from '../transports.constants';
 import { TRANSPORTS_COPY } from '../transports.copy';
@@ -37,6 +42,10 @@ export function TransportsPage() {
     setCursors([]);
   }
 
+  function handleResetFilters(): void {
+    handleFiltersChange({});
+  }
+
   function handleSortChange(next: Sort): void {
     setSort(next);
     setCursors([]);
@@ -62,44 +71,54 @@ export function TransportsPage() {
       </h1>
       <FilterBar filters={filters} onChange={handleFiltersChange} />
       {isError && (
-        <div className={styles.failure}>
-          <ErrorMessage>{TRANSPORTS_COPY.loadError}</ErrorMessage>
-          <Button
-            type="button"
-            variant={ButtonVariant.Outline}
-            disabled={isFetching}
-            onClick={handleRetry}
-          >
-            {TRANSPORTS_COPY.retry}
-          </Button>
-        </div>
+        <Alert
+          action={
+            <Button
+              type="button"
+              variant={ButtonVariant.Outline}
+              disabled={isFetching}
+              aria-busy={isFetching}
+              onClick={handleRetry}
+            >
+              {isFetching && <Spinner />}
+              {isFetching ? TRANSPORTS_COPY.retrying : TRANSPORTS_COPY.retry}
+            </Button>
+          }
+        >
+          {TRANSPORTS_COPY.loadError}
+        </Alert>
       )}
       {isPending && (
-        <p role="status" className={styles.notice}>
-          {TRANSPORTS_COPY.loading}
-        </p>
+        <VisuallyHidden>
+          <span role="status">{TRANSPORTS_COPY.loading}</span>
+        </VisuallyHidden>
       )}
-      {page?.total === 0 && (
-        <p role="status" className={styles.notice}>
-          {TRANSPORTS_COPY.empty}
-        </p>
+      {page?.total === 0 &&
+        (isFiltered(filters) ? (
+          <EmptyState
+            icon={FunnelSimpleXIcon}
+            message={TRANSPORTS_COPY.noMatch}
+            action={
+              <Button type="button" variant={ButtonVariant.Outline} onClick={handleResetFilters}>
+                {TRANSPORTS_COPY.resetFilters}
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState icon={TruckIcon} message={TRANSPORTS_COPY.empty} />
+        ))}
+      {(isPending || (page && page.total > 0)) && (
+        <TransportTable transports={page?.transports} sort={sort} onSortChange={handleSortChange} />
       )}
       {page && page.total > 0 && (
-        <>
-          <TransportTable
-            transports={page.transports}
-            sort={sort}
-            onSortChange={handleSortChange}
-          />
-          <Pagination
-            pageIndex={cursors.length}
-            total={page.total}
-            // The page on screen may be the one before: its cursor would lead to it again.
-            nextCursor={isPlaceholderData ? null : page.nextCursor}
-            onPrevious={handlePrevious}
-            onNext={handleNext}
-          />
-        </>
+        <Pagination
+          pageIndex={cursors.length}
+          total={page.total}
+          // The page on screen may be the one before: its cursor would lead to it again.
+          nextCursor={isPlaceholderData ? null : page.nextCursor}
+          onPrevious={handlePrevious}
+          onNext={handleNext}
+        />
       )}
     </main>
   );

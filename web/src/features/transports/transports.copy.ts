@@ -7,11 +7,15 @@ export const TRANSPORTS_COPY = {
   countryFilter: 'Country',
   all: 'All',
   reset: 'Reset',
+  resetFilters: 'Reset filters',
   loading: 'Loading transports…',
-  empty: 'No transports match these filters.',
+  empty: 'No transports yet.',
+  noMatch: 'No transports match these filters.',
   loadError: 'The transports could not be loaded.',
   retry: 'Retry',
+  retrying: 'Retrying…',
   statusOf: (id: string) => `Status of ${id}`,
+  statusSaved: (id: string, status: string) => `${id} is now ${status}.`,
 } as const;
 
 export const COLUMN_LABEL: Record<SortKey, string> = {

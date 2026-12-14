@@ -10,6 +10,8 @@
   --grey-50: #f6f6f6;
   --grey-section: #fafafa;
   --red-100: #facdcd;
+  /* Lighter than their pink, behind an alert's red text. */
+  --red-50: color-mix(in srgb, var(--red-100) 40%, var(--white));
   --blue-500: #7a94f7;
   --green-500: #05944f;
   --green-50: #e6f4ed;
@@ -48,4 +50,6 @@
   --focus-ring-offset: 2px;
   --disabled-opacity: 0.4;
   --duration-fast: 150ms;
+  --duration-spin: 800ms;
+  --duration-confirm: 2.4s;
 }

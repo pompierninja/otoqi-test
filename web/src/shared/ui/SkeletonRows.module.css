@@ -1,0 +1,16 @@
+.bar {
+  display: block;
+  inline-size: 70%;
+  block-size: 0.75em;
+  border-radius: var(--button-radius);
+  background: var(--grey-100);
+}
+
+/* Columns of different lengths, as text would be. */
+.skeleton td:nth-child(3n + 2) .bar {
+  inline-size: 50%;
+}
+
+.skeleton td:nth-child(3n) .bar {
+  inline-size: 85%;
+}

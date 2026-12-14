@@ -2,7 +2,8 @@ import type { Sort } from './sort';
 import type { Transport } from './transport';
 
 export interface TransportTableProps {
-  transports: Transport[];
+  // Undefined until the first page arrives: skeleton rows hold its place.
+  transports: Transport[] | undefined;
   sort: Sort;
   onSortChange: (sort: Sort) => void;
 }
