@@ -70,8 +70,12 @@ pull request, it:
 ## 7. Review, iterate, merge
 
 - The main Claude session checks the pull request first: CI green, nothing outside the block.
-- I review it myself, line by line. What I ask to change goes back to an agent on the same branch,
-  and the loop repeats until I approve.
+- I review it myself, line by line, and leave my comments on GitHub. I then ask Claude to read them:
+  for each one it proposes and applies a fix, or says why not, answers the thread in one line and
+  resolves it. A targeted fix is folded into the commit it belongs to, so the history stays clean.
+  On block 1, for example, I asked for a 403 message built from the roles allowed rather than a
+  fixed string, and for the database settings split into separate variables; both were applied
+  and their threads closed. The loop repeats until I approve.
 - I merge with "Rebase and merge", so each reviewed commit lands on `main` as written. After the
   first commit, nothing reaches `main` without a pull request; agents push only their own branch.
 
