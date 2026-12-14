@@ -149,6 +149,13 @@ A refresh secret that is not the current one, however old, revokes its session: 
 thief holds a copy, and both lose access at their next request. Trade-offs are in the
 [design](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md#54-authentication).
 
+In the browser, the access token lives in memory only, never in `localStorage`. A reload loses it,
+and one refresh at boot restores the session before anything is drawn, so a signed-in user never
+sees the login page. A 401 triggers one refresh, then one retry. Requests in one tab share that
+refresh, and a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) queues the
+other tabs, so a refresh secret is never presented twice. Logging out returns to the login page
+only once the API has ended the session.
+
 ## Data model
 
 ```mermaid
@@ -229,6 +236,16 @@ npm run dev                           # http://localhost:5173, /api forwarded to
 
 Vite forwards `/api` to `http://localhost:3000`; set `API_PROXY_TARGET` to point it elsewhere.
 
+Open <http://localhost:5173> in Chrome or Firefox and sign in with one of the brief's accounts:
+
+| Email | Password | Role |
+|---|---|---|
+| `admin@otoqi.com` | `Admin2024!` | admin |
+| `viewer@otoqi.com` | `Viewer2024!` | viewer |
+
+A browser profile holds one signed-in user, so use a private window for the second account. Safari
+does not keep a `Secure` cookie on `http://localhost`, so a reload there signs you out.
+
 <details>
 <summary><b>Changing the schema</b></summary>
 
@@ -263,7 +280,7 @@ In `web/`:
 ```bash
 npm run lint        # ESLint with typed and React hooks rules, then Prettier
 npm run typecheck   # tsc -b, the app and the Vite config
-npm test            # Vitest in jsdom, MSW standing in for the API
+npm test            # Vitest in jsdom: Testing Library drives the pages, MSW stands in for the API
 npm run build       # the static bundle, in dist/
 ```
 
@@ -345,7 +362,8 @@ api/                     NestJS API
     └── modules/         auth (who you are), authorization (what you may do), transports
 web/                     React app (blocks 7 to 9)
 └── src/
-    ├── app/             the application root
+    ├── app/             the root: restores the session at boot, then the login page or the shell
+    ├── features/        one folder per feature: auth (sign-in, the session in memory, its refresh)
     ├── shared/          what no feature owns: the HTTP client, the controls, the design tokens
     └── test/            the Vitest setup and the MSW server
 infra/                   Terraform (block 11)
@@ -369,7 +387,7 @@ Built in fourteen blocks, one pull request each, every one reviewed before it is
 | ✅ | 5b | API reference: OpenAPI document and Swagger UI |
 | ✅ | 6 | Transports API: list, filters, status update |
 | ✅ | 7 | Web skeleton: OTOQI's look, controls, HTTP client |
-| ⏳ | 8 | Web auth: session, refresh, sign-in |
+| ✅ | 8 | Web auth: session, refresh, sign-in |
 | ⏳ | 9 | Web transports: list, filters, status update |
 | ⏳ | 10 | Full stack with Docker Compose, browser tests |
 | ⏳ | 11 – 12 | Infrastructure and delivery |
