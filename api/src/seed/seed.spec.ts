@@ -38,4 +38,13 @@ describe('parseTransportsCsv', () => {
   ])('throws on a line with $name than eight fields, naming its line number', ({ line }) => {
     expect(() => parseTransportsCsv([HEADER, ROW, '', line].join('\n'))).toThrow(/line 4\b/);
   });
+
+  it.each([
+    { field: 'status', value: 'Done', line: ROW.replace(';Start;', ';Done;') },
+    { field: 'country', value: 'GB', line: ROW.replace(/;ES$/, ';GB') },
+  ])('throws on an unknown $field, naming its line and the value', ({ field, value, line }) => {
+    expect(() => parseTransportsCsv([HEADER, ROW, line].join('\n'))).toThrow(
+      `Transports CSV line 3: unknown ${field} '${value}'`,
+    );
+  });
 });

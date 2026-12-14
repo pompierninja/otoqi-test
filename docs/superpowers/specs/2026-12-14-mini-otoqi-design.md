@@ -315,8 +315,9 @@ on its own: a page 200,000 rows deep under a status filter reads 52 index entrie
   `createMany({ skipDuplicates: true })` (`INSERT … ON CONFLICT DO NOTHING`): idempotent, it never
   overwrites an admin's change.
 - The CSV is ours and committed, not a trust boundary: lines split on `/\r?\n/`, empty lines
-  skipped, eight fields per line or the seed stops. The enum types and the primary key reject bad
-  values and duplicates in the database itself.
+  skipped, eight fields per line and a status and a country their enums hold, or the seed stops
+  and names the line (`Transports CSV line 12: unknown status 'X'`), with no cast. The primary key
+  rejects duplicates in the database itself.
 - The release job runs `prisma migrate deploy`, then `node dist/seed/seed.main.js`. Compose, the
   e2e suite and prod take the same path.
 - The seed lives in `src/seed/`, apart from `src/database/`, which holds the connection alone: the
