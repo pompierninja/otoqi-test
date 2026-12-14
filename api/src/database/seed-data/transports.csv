@@ -1,0 +1,231 @@
+id;vehicle_plate;from_location;to_location;driver_name;status;scheduled_at;country
+TRP-001;VX-658-CS;Bilbao Casco Viejo;Getxo;Carlos García;Start;2025-05-18T08:00:00Z;ES
+TRP-002;RG-833-UW;Munich Hauptbahnhof;Schwabing;Hans Müller;Start;2025-07-04T07:00:00Z;DE
+TRP-003;WN-448-IE;Leipzig Hauptbahnhof;Gohlis;Lena Wagner;Finish;2025-05-01T09:00:00Z;DE
+TRP-004;LT-370-ZB;Lyon Part-Dieu;Villeurbanne;Emma Durand;Start;2025-05-13T13:00:00Z;FR
+TRP-005;RJ-949-UT;Barcelona Eixample;Hospitalet;Javier Torres;atRisk;2025-06-18T08:00:00Z;ES
+TRP-006;VH-891-JC;Bari Centrale;Taranto;Luca Colombo;Start;2025-05-09T07:00:00Z;IT
+TRP-007;FL-463-GV;Venice Santa Lucia;Mestre;Marco Bianchi;inGoing;2025-07-21T13:00:00Z;IT
+TRP-008;FO-488-IU;Nice Gare;Antibes;Marie Leclerc;Finish;2025-07-08T10:00:00Z;FR
+TRP-009;BZ-423-MI;Zaragoza Centro;Utebo;Ana González;Finish;2025-05-08T10:00:00Z;ES
+TRP-010;UO-246-IE;Toulouse Capitole;Blagnac;Julie Roux;Start;2025-07-03T14:00:00Z;FR
+TRP-011;SM-470-HE;Strasbourg Gare;Schiltigheim;Antoine Laurent;inGoing;2025-07-14T14:00:00Z;FR
+TRP-012;ZV-532-TC;Berlin Mitte;Spandau;Anna Schmidt;Finish;2025-05-20T09:00:00Z;DE
+TRP-013;VX-217-VR;Leipzig Hauptbahnhof;Gohlis;Sandra Koch;inGoing;2025-07-10T07:00:00Z;DE
+TRP-014;AX-996-XI;Barcelona Eixample;Hospitalet;Laura Sánchez;inGoing;2025-05-21T15:00:00Z;ES
+TRP-015;UQ-723-GE;Palermo Centrale;Monreale;Francesca Romano;atRisk;2025-07-20T11:00:00Z;IT
+TRP-016;TK-600-AD;Dresden Neustadt;Radebeul;Klaus Fischer;atRisk;2025-07-07T07:00:00Z;DE
+TRP-017;CX-597-CY;Napoli Centrale;Ercolano;Chiara Russo;Start;2025-07-12T08:00:00Z;IT
+TRP-018;IQ-993-TN;Hamburg Altona;Harburg;Klaus Fischer;Finish;2025-07-10T09:00:00Z;DE
+TRP-019;OQ-562-DH;Napoli Centrale;Ercolano;Sara Greco;Finish;2025-06-21T13:00:00Z;IT
+TRP-020;AC-824-UB;Paris 12e;Roissy CDG;Emma Durand;Finish;2025-05-30T10:00:00Z;FR
+TRP-021;VP-319-RE;Toulouse Capitole;Blagnac;Jean Dupont;Start;2025-05-31T11:00:00Z;FR
+TRP-022;GD-199-VN;Murcia Centro;Cartagena;Isabel Ruiz;inGoing;2025-06-30T14:00:00Z;ES
+TRP-023;BM-845-KZ;Leipzig Hauptbahnhof;Gohlis;Tobias Schulz;Finish;2025-05-07T08:00:00Z;DE
+TRP-024;NF-385-OH;Napoli Centrale;Ercolano;Alessandro Ferrari;Start;2025-06-27T09:00:00Z;IT
+TRP-025;BU-653-AC;Genova Brignole;Savona;Marco Bianchi;Finish;2025-07-10T08:00:00Z;IT
+TRP-026;MB-268-MA;Torino Porta Nuova;Moncalieri;Alessandro Ferrari;inGoing;2025-07-01T10:00:00Z;IT
+TRP-027;VW-598-EG;Genova Brignole;Savona;Chiara Russo;inGoing;2025-07-29T16:00:00Z;IT
+TRP-028;BB-698-PQ;Nice Gare;Antibes;Jean Dupont;Finish;2025-05-08T13:00:00Z;FR
+TRP-029;FC-709-CV;Torino Porta Nuova;Moncalieri;Sara Greco;Start;2025-07-05T08:00:00Z;IT
+TRP-030;ST-140-TC;Roma Termini;Fiumicino;Valentina Ricci;atRisk;2025-07-12T10:00:00Z;IT
+TRP-031;VW-421-HI;Bremen Hauptbahnhof;Vegesack;Sandra Koch;inGoing;2025-06-03T10:00:00Z;DE
+TRP-032;OT-676-DC;Leipzig Hauptbahnhof;Gohlis;Stefan Becker;inGoing;2025-05-10T07:00:00Z;DE
+TRP-033;HL-391-FO;Cologne Hauptbahnhof;Deutz;Markus Braun;Start;2025-06-14T08:00:00Z;DE
+TRP-034;AV-936-RJ;Murcia Centro;Cartagena;Pedro Rodríguez;atRisk;2025-07-23T16:00:00Z;ES
+TRP-035;EI-388-TG;Torino Porta Nuova;Moncalieri;Marco Bianchi;inGoing;2025-05-14T16:00:00Z;IT
+TRP-036;CU-533-IB;Bilbao Casco Viejo;Getxo;Ana González;inGoing;2025-06-02T07:00:00Z;ES
+TRP-037;WN-674-AD;Bordeaux Centre;Mérignac;Pierre Martin;Start;2025-06-26T16:00:00Z;FR
+TRP-038;EN-230-BJ;Strasbourg Gare;Schiltigheim;Pierre Martin;Start;2025-06-17T16:00:00Z;FR
+TRP-039;LY-673-NT;Stuttgart Mitte;Vaihingen;Hans Müller;Start;2025-06-01T08:00:00Z;DE
+TRP-040;AF-854-KZ;Valencia Centro;Paterna;Ana González;atRisk;2025-05-23T14:00:00Z;ES
+TRP-041;MB-979-PH;Bologna Centrale;Casalecchio;Alessandro Ferrari;Start;2025-07-29T08:00:00Z;IT
+TRP-042;AV-297-MK;Toulouse Capitole;Blagnac;Camille Simon;inGoing;2025-05-30T10:00:00Z;FR
+TRP-043;VR-439-AD;Bordeaux Centre;Mérignac;Marie Leclerc;inGoing;2025-07-05T14:00:00Z;FR
+TRP-044;DT-544-LX;Torino Porta Nuova;Moncalieri;Chiara Russo;Finish;2025-06-03T07:00:00Z;IT
+TRP-045;SG-360-BW;Murcia Centro;Cartagena;Miguel Fernández;atRisk;2025-05-15T14:00:00Z;ES
+TRP-046;LN-171-VK;Dresden Neustadt;Radebeul;Markus Braun;Finish;2025-07-25T10:00:00Z;DE
+TRP-047;KM-813-JR;Bilbao Casco Viejo;Getxo;María López;inGoing;2025-07-25T14:00:00Z;ES
+TRP-048;MR-953-AJ;Nantes Centre;Saint-Herblain;Thomas Moreau;Finish;2025-05-23T11:00:00Z;FR
+TRP-049;OO-791-GQ;Nice Gare;Antibes;Thomas Moreau;Finish;2025-06-11T15:00:00Z;FR
+TRP-050;CY-340-VJ;Munich Hauptbahnhof;Schwabing;Klaus Fischer;inGoing;2025-07-24T13:00:00Z;DE
+TRP-051;TY-174-ON;Paris 8e;La Défense;Sophie Bernard;Start;2025-06-01T15:00:00Z;FR
+TRP-052;MH-251-UW;Napoli Centrale;Ercolano;Matteo Conti;Finish;2025-06-19T15:00:00Z;IT
+TRP-053;OB-670-HD;Nantes Centre;Saint-Herblain;Marie Leclerc;Start;2025-07-29T16:00:00Z;FR
+TRP-054;YO-727-XQ;Dresden Neustadt;Radebeul;Petra Hoffmann;atRisk;2025-07-16T13:00:00Z;DE
+TRP-055;IY-353-UI;Leipzig Hauptbahnhof;Gohlis;Markus Braun;Finish;2025-06-30T15:00:00Z;DE
+TRP-056;CW-392-HI;Alicante Centro;Elche;Javier Torres;Finish;2025-06-05T15:00:00Z;ES
+TRP-057;WE-823-GC;Lyon Part-Dieu;Villeurbanne;Antoine Laurent;Start;2025-05-30T14:00:00Z;FR
+TRP-058;NM-888-SW;Dresden Neustadt;Radebeul;Monika Weber;inGoing;2025-05-08T10:00:00Z;DE
+TRP-059;YM-973-NR;Nantes Centre;Saint-Herblain;Julie Roux;inGoing;2025-06-15T11:00:00Z;FR
+TRP-060;IN-597-AM;Murcia Centro;Cartagena;Javier Torres;Finish;2025-07-02T10:00:00Z;ES
+TRP-061;AM-706-SV;Paris 8e;La Défense;Thomas Moreau;Finish;2025-05-17T16:00:00Z;FR
+TRP-062;IM-435-GO;Paris 8e;La Défense;Thomas Moreau;Finish;2025-05-24T07:00:00Z;FR
+TRP-063;CP-119-XR;Bordeaux Centre;Mérignac;Thomas Moreau;Finish;2025-06-23T11:00:00Z;FR
+TRP-064;YA-353-GA;Marseille Vieux-Port;Aix-en-Provence;Emma Durand;Finish;2025-07-23T07:00:00Z;FR
+TRP-065;OW-362-YL;Valencia Centro;Paterna;Ana González;inGoing;2025-05-15T10:00:00Z;ES
+TRP-066;DS-126-JS;Lyon Part-Dieu;Villeurbanne;Julie Roux;Finish;2025-05-21T11:00:00Z;FR
+TRP-067;SW-950-UH;Málaga Centro;Torremolinos;Miguel Fernández;atRisk;2025-05-26T08:00:00Z;ES
+TRP-068;LR-538-VL;Nice Gare;Antibes;Lucas Petit;Finish;2025-07-12T07:00:00Z;FR
+TRP-069;NL-750-OW;Paris 12e;Roissy CDG;Emma Durand;Finish;2025-07-02T08:00:00Z;FR
+TRP-070;YP-576-NX;Strasbourg Gare;Schiltigheim;Pierre Martin;atRisk;2025-06-04T16:00:00Z;FR
+TRP-071;OH-868-OS;Frankfurt Hauptwache;Sachsenhausen;Monika Weber;Finish;2025-05-12T11:00:00Z;DE
+TRP-072;PG-463-ZI;Zaragoza Centro;Utebo;Miguel Fernández;Start;2025-06-11T09:00:00Z;ES
+TRP-073;CH-837-NP;Bordeaux Centre;Mérignac;Julie Roux;Finish;2025-07-06T10:00:00Z;FR
+TRP-074;ZA-195-JH;Leipzig Hauptbahnhof;Gohlis;Lena Wagner;Finish;2025-07-02T15:00:00Z;DE
+TRP-075;RQ-452-NX;Cologne Hauptbahnhof;Deutz;Lena Wagner;Finish;2025-06-17T15:00:00Z;DE
+TRP-076;DX-297-KD;Leipzig Hauptbahnhof;Gohlis;Monika Weber;inGoing;2025-06-02T10:00:00Z;DE
+TRP-077;XS-878-QT;Seville Centro;Dos Hermanas;Juan Martínez;Start;2025-07-01T11:00:00Z;ES
+TRP-078;JA-825-RE;Marseille Vieux-Port;Aix-en-Provence;Marie Leclerc;inGoing;2025-06-16T09:00:00Z;FR
+TRP-079;DA-687-JP;Strasbourg Gare;Schiltigheim;Jean Dupont;inGoing;2025-05-17T15:00:00Z;FR
+TRP-080;DC-510-PC;Hamburg Altona;Harburg;Monika Weber;atRisk;2025-06-02T15:00:00Z;DE
+TRP-081;CH-221-RY;Hamburg Altona;Harburg;Hans Müller;Start;2025-07-12T11:00:00Z;DE
+TRP-082;OO-404-SN;Bremen Hauptbahnhof;Vegesack;Sandra Koch;Start;2025-07-06T14:00:00Z;DE
+TRP-083;UG-370-VC;Paris 12e;Roissy CDG;Julie Roux;Finish;2025-05-13T10:00:00Z;FR
+TRP-084;OW-708-PJ;Strasbourg Gare;Schiltigheim;Pierre Martin;Start;2025-05-01T14:00:00Z;FR
+TRP-085;VH-370-ZZ;Bordeaux Centre;Mérignac;Lucas Petit;Finish;2025-06-28T08:00:00Z;FR
+TRP-086;IE-173-BF;Málaga Centro;Torremolinos;Ana González;Start;2025-05-29T09:00:00Z;ES
+TRP-087;OW-411-WM;Murcia Centro;Cartagena;Isabel Ruiz;atRisk;2025-06-26T08:00:00Z;ES
+TRP-088;NX-430-TI;Palermo Centrale;Monreale;Sara Greco;inGoing;2025-05-11T07:00:00Z;IT
+TRP-089;SB-881-YF;Nice Gare;Antibes;Sophie Bernard;Finish;2025-05-03T11:00:00Z;FR
+TRP-090;UP-193-PL;Cologne Hauptbahnhof;Deutz;Petra Hoffmann;Start;2025-07-14T14:00:00Z;DE
+TRP-091;WP-395-VM;Munich Hauptbahnhof;Schwabing;Monika Weber;Finish;2025-06-12T14:00:00Z;DE
+TRP-092;KD-891-MQ;Madrid Sol;Barajas;Javier Torres;inGoing;2025-06-10T11:00:00Z;ES
+TRP-093;QL-737-YP;Valladolid Centro;Laguna de Duero;Carlos García;inGoing;2025-05-07T10:00:00Z;ES
+TRP-094;OW-596-DA;Seville Centro;Dos Hermanas;Carlos García;inGoing;2025-05-17T11:00:00Z;ES
+TRP-095;AR-517-CH;Napoli Centrale;Ercolano;Matteo Conti;Finish;2025-06-09T16:00:00Z;IT
+TRP-096;PW-398-QW;Genova Brignole;Savona;Marco Bianchi;atRisk;2025-07-22T09:00:00Z;IT
+TRP-097;MG-713-QX;Lille Flandres;Villeneuve-d'Ascq;Camille Simon;Start;2025-07-10T09:00:00Z;FR
+TRP-098;ZQ-373-AJ;Bologna Centrale;Casalecchio;Marco Bianchi;Finish;2025-06-23T13:00:00Z;IT
+TRP-099;OR-595-LK;Murcia Centro;Cartagena;Isabel Ruiz;atRisk;2025-07-02T09:00:00Z;ES
+TRP-100;WH-685-MH;Düsseldorf Altstadt;Neuss;Markus Braun;inGoing;2025-06-11T10:00:00Z;DE
+TRP-101;MV-911-UE;Milano Centrale;Malpensa;Valentina Ricci;inGoing;2025-06-30T14:00:00Z;IT
+TRP-102;DO-202-QO;Hamburg Altona;Harburg;Hans Müller;inGoing;2025-07-15T13:00:00Z;DE
+TRP-103;PZ-371-KT;Nantes Centre;Saint-Herblain;Pierre Martin;Finish;2025-05-20T08:00:00Z;FR
+TRP-104;KU-835-YP;Zaragoza Centro;Utebo;María López;Finish;2025-07-08T14:00:00Z;ES
+TRP-105;HX-192-ND;Bari Centrale;Taranto;Giulia Rossi;Start;2025-07-20T11:00:00Z;IT
+TRP-106;BK-915-BJ;Alicante Centro;Elche;María López;Start;2025-06-08T07:00:00Z;ES
+TRP-107;FF-180-TM;Hamburg Altona;Harburg;Tobias Schulz;Start;2025-06-22T09:00:00Z;DE
+TRP-108;OU-360-OI;Alicante Centro;Elche;Ana González;atRisk;2025-05-19T10:00:00Z;ES
+TRP-109;OL-701-JU;Bilbao Casco Viejo;Getxo;Carmen Díaz;Finish;2025-05-21T08:00:00Z;ES
+TRP-110;PD-342-MS;Genova Brignole;Savona;Chiara Russo;Finish;2025-05-26T14:00:00Z;IT
+TRP-111;IA-679-VY;Cologne Hauptbahnhof;Deutz;Stefan Becker;Start;2025-07-24T14:00:00Z;DE
+TRP-112;TZ-460-HU;Murcia Centro;Cartagena;Carlos García;Finish;2025-06-06T10:00:00Z;ES
+TRP-113;JZ-551-BS;Paris 8e;La Défense;Lucas Petit;Finish;2025-07-20T07:00:00Z;FR
+TRP-114;FG-235-ZR;Munich Hauptbahnhof;Schwabing;Klaus Fischer;atRisk;2025-06-11T14:00:00Z;DE
+TRP-115;IP-925-JX;Palermo Centrale;Monreale;Luca Colombo;inGoing;2025-06-04T09:00:00Z;IT
+TRP-116;VX-790-MZ;Genova Brignole;Savona;Marco Bianchi;atRisk;2025-05-19T10:00:00Z;IT
+TRP-117;OL-788-XV;Düsseldorf Altstadt;Neuss;Anna Schmidt;Start;2025-07-08T08:00:00Z;DE
+TRP-118;AT-674-KT;Toulouse Capitole;Blagnac;Thomas Moreau;Start;2025-05-30T15:00:00Z;FR
+TRP-119;DE-146-BJ;Lille Flandres;Villeneuve-d'Ascq;Marie Leclerc;atRisk;2025-06-08T14:00:00Z;FR
+TRP-120;MO-479-VX;Roma Termini;Fiumicino;Marco Bianchi;Start;2025-07-08T09:00:00Z;IT
+TRP-121;UD-953-PT;Málaga Centro;Torremolinos;Javier Torres;Finish;2025-05-20T14:00:00Z;ES
+TRP-122;OH-975-LD;Berlin Mitte;Spandau;Stefan Becker;Finish;2025-05-28T15:00:00Z;DE
+TRP-123;BM-382-GD;Palermo Centrale;Monreale;Luca Colombo;atRisk;2025-07-22T13:00:00Z;IT
+TRP-124;BZ-441-HE;Roma Termini;Fiumicino;Davide Marino;Finish;2025-07-22T07:00:00Z;IT
+TRP-125;SG-932-HK;Barcelona Eixample;Hospitalet;Ana González;Finish;2025-07-10T10:00:00Z;ES
+TRP-126;RI-917-FD;Madrid Sol;Barajas;Isabel Ruiz;inGoing;2025-05-19T09:00:00Z;ES
+TRP-127;AF-371-BE;Valencia Centro;Paterna;Carlos García;Start;2025-05-31T13:00:00Z;ES
+TRP-128;YL-625-SD;Barcelona Eixample;Hospitalet;Javier Torres;Finish;2025-06-30T15:00:00Z;ES
+TRP-129;JO-758-AB;Bremen Hauptbahnhof;Vegesack;Lena Wagner;Start;2025-07-24T16:00:00Z;DE
+TRP-130;CC-429-TE;Venice Santa Lucia;Mestre;Valentina Ricci;Finish;2025-07-02T15:00:00Z;IT
+TRP-131;MT-643-JO;Nice Gare;Antibes;Lucas Petit;Finish;2025-07-10T13:00:00Z;FR
+TRP-132;XG-540-OH;Munich Hauptbahnhof;Schwabing;Tobias Schulz;Finish;2025-05-15T16:00:00Z;DE
+TRP-133;NK-781-IL;Düsseldorf Altstadt;Neuss;Petra Hoffmann;inGoing;2025-05-13T13:00:00Z;DE
+TRP-134;ND-862-XL;Roma Termini;Fiumicino;Davide Marino;Start;2025-05-11T08:00:00Z;IT
+TRP-135;KV-225-NL;Madrid Sol;Barajas;Javier Torres;Finish;2025-07-11T16:00:00Z;ES
+TRP-136;LD-691-QG;Milano Centrale;Malpensa;Valentina Ricci;atRisk;2025-07-16T11:00:00Z;IT
+TRP-137;LD-880-IS;Marseille Vieux-Port;Aix-en-Provence;Camille Simon;Finish;2025-06-14T16:00:00Z;FR
+TRP-138;AT-773-WI;Strasbourg Gare;Schiltigheim;Thomas Moreau;atRisk;2025-07-19T16:00:00Z;FR
+TRP-139;FE-679-VM;Bordeaux Centre;Mérignac;Lucas Petit;atRisk;2025-06-14T07:00:00Z;FR
+TRP-140;NO-449-FL;Lyon Part-Dieu;Villeurbanne;Jean Dupont;Finish;2025-05-28T14:00:00Z;FR
+TRP-141;FY-732-BV;Nice Gare;Antibes;Emma Durand;Finish;2025-05-07T09:00:00Z;FR
+TRP-142;IG-873-QD;Nantes Centre;Saint-Herblain;Camille Simon;inGoing;2025-06-26T14:00:00Z;FR
+TRP-143;QV-415-BH;Bordeaux Centre;Mérignac;Marie Leclerc;Finish;2025-07-15T15:00:00Z;FR
+TRP-144;YE-882-IJ;Berlin Mitte;Spandau;Sandra Koch;Start;2025-06-08T10:00:00Z;DE
+TRP-145;MR-820-HQ;Lille Flandres;Villeneuve-d'Ascq;Jean Dupont;Finish;2025-05-23T09:00:00Z;FR
+TRP-146;AO-179-KS;Munich Hauptbahnhof;Schwabing;Monika Weber;inGoing;2025-05-06T14:00:00Z;DE
+TRP-147;KF-920-TO;Düsseldorf Altstadt;Neuss;Tobias Schulz;inGoing;2025-06-21T07:00:00Z;DE
+TRP-148;NS-510-QC;Barcelona Eixample;Hospitalet;Laura Sánchez;inGoing;2025-05-14T10:00:00Z;ES
+TRP-149;QU-216-QQ;Stuttgart Mitte;Vaihingen;Stefan Becker;Start;2025-05-22T08:00:00Z;DE
+TRP-150;HD-249-IG;Toulouse Capitole;Blagnac;Emma Durand;Finish;2025-07-22T09:00:00Z;FR
+TRP-151;OY-677-YS;Lyon Part-Dieu;Villeurbanne;Pierre Martin;Start;2025-07-20T15:00:00Z;FR
+TRP-152;EO-169-PO;Bremen Hauptbahnhof;Vegesack;Sandra Koch;inGoing;2025-07-20T13:00:00Z;DE
+TRP-153;JO-562-BB;Murcia Centro;Cartagena;Pedro Rodríguez;Start;2025-07-04T08:00:00Z;ES
+TRP-154;MO-694-RZ;Munich Hauptbahnhof;Schwabing;Stefan Becker;Finish;2025-05-12T16:00:00Z;DE
+TRP-155;KT-587-QE;Alicante Centro;Elche;Carlos García;atRisk;2025-07-13T10:00:00Z;ES
+TRP-156;QU-276-BH;Roma Termini;Fiumicino;Davide Marino;Finish;2025-06-13T08:00:00Z;IT
+TRP-157;LJ-496-NY;Valladolid Centro;Laguna de Duero;Carmen Díaz;inGoing;2025-05-21T13:00:00Z;ES
+TRP-158;CK-196-RV;Paris 12e;Roissy CDG;Julie Roux;Finish;2025-07-22T13:00:00Z;FR
+TRP-159;SV-244-LJ;Bremen Hauptbahnhof;Vegesack;Stefan Becker;Finish;2025-06-12T08:00:00Z;DE
+TRP-160;RM-758-ZK;Torino Porta Nuova;Moncalieri;Valentina Ricci;Finish;2025-05-11T11:00:00Z;IT
+TRP-161;LA-471-JF;Barcelona Eixample;Hospitalet;Javier Torres;Finish;2025-06-24T16:00:00Z;ES
+TRP-162;CJ-964-ZD;Genova Brignole;Savona;Luca Colombo;Start;2025-05-18T09:00:00Z;IT
+TRP-163;TM-257-FF;Dresden Neustadt;Radebeul;Markus Braun;Start;2025-06-13T09:00:00Z;DE
+TRP-164;LV-836-HO;Valencia Centro;Paterna;Isabel Ruiz;Finish;2025-05-06T14:00:00Z;ES
+TRP-165;GL-794-SO;Seville Centro;Dos Hermanas;Carmen Díaz;inGoing;2025-06-09T15:00:00Z;ES
+TRP-166;GZ-719-EI;Düsseldorf Altstadt;Neuss;Stefan Becker;inGoing;2025-06-23T09:00:00Z;DE
+TRP-167;DJ-185-YF;Toulouse Capitole;Blagnac;Camille Simon;Finish;2025-05-14T16:00:00Z;FR
+TRP-168;OL-127-NB;Paris 8e;La Défense;Antoine Laurent;Finish;2025-05-12T10:00:00Z;FR
+TRP-169;HA-426-DW;Frankfurt Hauptwache;Sachsenhausen;Monika Weber;inGoing;2025-05-11T13:00:00Z;DE
+TRP-170;YW-580-OT;Valencia Centro;Paterna;Juan Martínez;Start;2025-06-30T09:00:00Z;ES
+TRP-171;XT-640-ND;Paris 12e;Roissy CDG;Marie Leclerc;inGoing;2025-05-20T16:00:00Z;FR
+TRP-172;UZ-737-OC;Bilbao Casco Viejo;Getxo;Ana González;Start;2025-05-31T14:00:00Z;ES
+TRP-173;SH-835-EJ;Nice Gare;Antibes;Camille Simon;inGoing;2025-07-20T16:00:00Z;FR
+TRP-174;VV-187-QL;Stuttgart Mitte;Vaihingen;Sandra Koch;Start;2025-06-23T09:00:00Z;DE
+TRP-175;AM-994-PB;Strasbourg Gare;Schiltigheim;Antoine Laurent;inGoing;2025-07-04T16:00:00Z;FR
+TRP-176;LH-850-VU;Bilbao Casco Viejo;Getxo;Laura Sánchez;Finish;2025-06-15T08:00:00Z;ES
+TRP-177;KU-279-YV;Toulouse Capitole;Blagnac;Julie Roux;Start;2025-06-15T16:00:00Z;FR
+TRP-178;BJ-306-BZ;Hamburg Altona;Harburg;Petra Hoffmann;Finish;2025-05-09T15:00:00Z;DE
+TRP-179;RP-359-BY;Toulouse Capitole;Blagnac;Jean Dupont;atRisk;2025-07-05T14:00:00Z;FR
+TRP-180;ID-918-LN;Zaragoza Centro;Utebo;Pedro Rodríguez;Finish;2025-05-07T13:00:00Z;ES
+TRP-181;WP-476-ZQ;Venice Santa Lucia;Mestre;Davide Marino;inGoing;2025-05-24T15:00:00Z;IT
+TRP-182;RJ-428-DC;Nantes Centre;Saint-Herblain;Marie Leclerc;Start;2025-07-17T09:00:00Z;FR
+TRP-183;WO-459-OB;Bordeaux Centre;Mérignac;Lucas Petit;inGoing;2025-06-24T09:00:00Z;FR
+TRP-184;CV-752-ML;Murcia Centro;Cartagena;Laura Sánchez;atRisk;2025-06-05T07:00:00Z;ES
+TRP-185;BE-168-HY;Berlin Mitte;Spandau;Klaus Fischer;Start;2025-07-17T15:00:00Z;DE
+TRP-186;VO-479-LO;Málaga Centro;Torremolinos;Laura Sánchez;atRisk;2025-05-05T09:00:00Z;ES
+TRP-187;UI-355-DA;Valencia Centro;Paterna;Isabel Ruiz;inGoing;2025-06-20T13:00:00Z;ES
+TRP-188;IY-366-WO;Valladolid Centro;Laguna de Duero;Carmen Díaz;inGoing;2025-07-11T08:00:00Z;ES
+TRP-189;DE-973-CO;Bordeaux Centre;Mérignac;Julie Roux;Finish;2025-07-02T10:00:00Z;FR
+TRP-190;WC-663-RJ;Lyon Part-Dieu;Villeurbanne;Camille Simon;Finish;2025-06-10T13:00:00Z;FR
+TRP-191;DG-911-EH;Torino Porta Nuova;Moncalieri;Francesca Romano;Finish;2025-07-05T10:00:00Z;IT
+TRP-192;ZR-232-TC;Zaragoza Centro;Utebo;Carlos García;Finish;2025-06-17T15:00:00Z;ES
+TRP-193;EK-757-CO;Lille Flandres;Villeneuve-d'Ascq;Thomas Moreau;inGoing;2025-06-22T08:00:00Z;FR
+TRP-194;YE-543-QB;Stuttgart Mitte;Vaihingen;Markus Braun;Start;2025-07-10T09:00:00Z;DE
+TRP-195;WH-454-QJ;Valencia Centro;Paterna;Javier Torres;inGoing;2025-05-21T13:00:00Z;ES
+TRP-196;EU-410-TR;Seville Centro;Dos Hermanas;Pedro Rodríguez;Finish;2025-07-10T11:00:00Z;ES
+TRP-197;VT-837-TK;Nice Gare;Antibes;Pierre Martin;atRisk;2025-05-20T09:00:00Z;FR
+TRP-198;BU-889-SI;Madrid Sol;Barajas;Isabel Ruiz;Finish;2025-05-04T08:00:00Z;ES
+TRP-199;UR-396-UJ;Málaga Centro;Torremolinos;Isabel Ruiz;Finish;2025-05-04T15:00:00Z;ES
+TRP-200;FO-525-PO;Cologne Hauptbahnhof;Deutz;Tobias Schulz;inGoing;2025-07-28T07:00:00Z;DE
+TRP-201;ME-878-LQ;Paris 8e;La Défense;Julie Roux;inGoing;2025-06-10T13:00:00Z;FR
+TRP-202;HE-199-BJ;Frankfurt Hauptwache;Sachsenhausen;Monika Weber;inGoing;2025-06-04T15:00:00Z;DE
+TRP-203;SX-420-GY;Venice Santa Lucia;Mestre;Matteo Conti;Start;2025-05-21T13:00:00Z;IT
+TRP-204;AC-502-QO;Lille Flandres;Villeneuve-d'Ascq;Antoine Laurent;inGoing;2025-06-09T15:00:00Z;FR
+TRP-205;PT-963-UV;Bari Centrale;Taranto;Alessandro Ferrari;inGoing;2025-05-07T11:00:00Z;IT
+TRP-206;IX-474-YM;Berlin Mitte;Spandau;Markus Braun;Finish;2025-06-25T09:00:00Z;DE
+TRP-207;RJ-175-MQ;Berlin Mitte;Spandau;Tobias Schulz;Finish;2025-05-25T13:00:00Z;DE
+TRP-208;ED-503-LZ;Cologne Hauptbahnhof;Deutz;Markus Braun;Finish;2025-07-19T08:00:00Z;DE
+TRP-209;MQ-141-BB;Florence Santa Maria Novella;Prato;Sara Greco;Finish;2025-05-26T16:00:00Z;IT
+TRP-210;EK-727-KF;Lille Flandres;Villeneuve-d'Ascq;Emma Durand;inGoing;2025-05-20T16:00:00Z;FR
+TRP-211;RP-825-SJ;Cologne Hauptbahnhof;Deutz;Sandra Koch;Finish;2025-07-04T16:00:00Z;DE
+TRP-212;SJ-915-XW;Stuttgart Mitte;Vaihingen;Hans Müller;inGoing;2025-05-15T14:00:00Z;DE
+TRP-213;XB-697-PF;Alicante Centro;Elche;Isabel Ruiz;inGoing;2025-07-23T10:00:00Z;ES
+TRP-214;BS-817-DG;Düsseldorf Altstadt;Neuss;Sandra Koch;Start;2025-07-27T10:00:00Z;DE
+TRP-215;NQ-893-TP;Nantes Centre;Saint-Herblain;Emma Durand;Start;2025-07-28T10:00:00Z;FR
+TRP-216;VP-638-MK;Torino Porta Nuova;Moncalieri;Giulia Rossi;inGoing;2025-07-11T13:00:00Z;IT
+TRP-217;TP-296-HI;Palermo Centrale;Monreale;Davide Marino;inGoing;2025-06-15T11:00:00Z;IT
+TRP-218;KP-457-RZ;Cologne Hauptbahnhof;Deutz;Lena Wagner;Finish;2025-05-27T15:00:00Z;DE
+TRP-219;ML-891-ZE;Barcelona Eixample;Hospitalet;Pedro Rodríguez;Finish;2025-07-09T14:00:00Z;ES
+TRP-220;XP-319-GR;Lyon Part-Dieu;Villeurbanne;Lucas Petit;inGoing;2025-06-26T11:00:00Z;FR
+TRP-221;HB-785-QH;Bordeaux Centre;Mérignac;Antoine Laurent;Start;2025-07-18T10:00:00Z;FR
+TRP-222;VY-240-AR;Barcelona Eixample;Hospitalet;Carlos García;inGoing;2025-06-30T08:00:00Z;ES
+TRP-223;UG-874-JK;Venice Santa Lucia;Mestre;Francesca Romano;Finish;2025-06-30T15:00:00Z;IT
+TRP-224;XX-970-BF;Lyon Part-Dieu;Villeurbanne;Jean Dupont;Finish;2025-05-30T16:00:00Z;FR
+TRP-225;FX-993-JB;Berlin Mitte;Spandau;Klaus Fischer;atRisk;2025-06-20T15:00:00Z;DE
+TRP-226;OU-656-QP;Nice Gare;Antibes;Julie Roux;Start;2025-06-12T11:00:00Z;FR
+TRP-227;KF-848-OU;Palermo Centrale;Monreale;Francesca Romano;inGoing;2025-05-25T08:00:00Z;IT
+TRP-228;FT-976-UM;Paris 12e;Roissy CDG;Pierre Martin;Finish;2025-06-07T10:00:00Z;FR
+TRP-229;FE-588-KH;Zaragoza Centro;Utebo;Javier Torres;Start;2025-07-25T08:00:00Z;ES
+TRP-230;JS-840-SA;Marseille Vieux-Port;Aix-en-Provence;Thomas Moreau;inGoing;2025-06-04T13:00:00Z;FR
