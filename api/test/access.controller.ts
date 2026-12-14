@@ -8,6 +8,7 @@ export const ACCESS_ROUTE = 'test';
 export enum AccessPath {
   Public = 'public',
   Readable = 'readable',
+  AdminOnly = 'admin-only',
   Undeclared = 'undeclared',
 }
 
@@ -20,6 +21,10 @@ export class AccessController {
   @RequirePermission(Permission.TransportsRead)
   @Get(AccessPath.Readable)
   reachReadable(): void {}
+
+  @RequirePermission(Permission.TransportsUpdateStatus)
+  @Get(AccessPath.AdminOnly)
+  reachAdminOnly(): void {}
 
   @Get(AccessPath.Undeclared)
   reachUndeclared(): void {}

@@ -5,6 +5,7 @@ import type { EnvironmentVariables } from '../../config/env.validation.js';
 import { ACCESS_TOKEN_TTL_SECONDS, JWT_ALGORITHM } from './auth.constants.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { AuthGuard } from './guards/auth.guard.js';
 import { SessionsService } from './sessions.service.js';
 
 @Module({
@@ -20,6 +21,7 @@ import { SessionsService } from './sessions.service.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, SessionsService],
+  providers: [AuthService, SessionsService, AuthGuard],
+  exports: [AuthGuard],
 })
 export class AuthModule {}
