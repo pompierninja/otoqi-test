@@ -1,0 +1,63 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  admin
+  viewer
+}
+
+enum TransportStatus {
+  Start
+  inGoing
+  Finish
+  atRisk
+}
+
+/// ISO 3166-1 alpha-2
+enum Country {
+  FR
+  DE
+  IT
+  ES
+}
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  password_hash String
+  role          Role
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model Transport {
+  id            String          @id
+  vehicle_plate String
+  from_location String
+  to_location   String
+  driver_name   String
+  status        TransportStatus
+  scheduled_at  DateTime        @db.Timestamptz
+  country       Country
+
+  @@map("transports")
+}
+
+model Session {
+  id           String    @id @default(uuid()) @db.Uuid
+  user_id      String    @db.Uuid
+  user         User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  refresh_hash Bytes
+  expires_at   DateTime  @db.Timestamptz
+  revoked_at   DateTime? @db.Timestamptz
+
+  @@map("sessions")
+}

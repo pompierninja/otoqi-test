@@ -1,8 +1,8 @@
 import { plainToInstance, Transform } from 'class-transformer';
 import { IsBase64, IsInt, IsNotEmpty, IsString, ValidateBy, validateSync } from 'class-validator';
+import { DEFAULT_DATABASE_PORT } from '../database/database.constants.js';
 
 export const DEFAULT_PORT = 3000;
-export const DEFAULT_DATABASE_PORT = 5432;
 // RFC 7518 §3.2: an HS256 key is at least as long as the hash output.
 export const JWT_SECRET_MIN_BYTES = 32;
 
