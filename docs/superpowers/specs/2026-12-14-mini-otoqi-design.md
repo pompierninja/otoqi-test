@@ -104,7 +104,7 @@ Prettier, `tsc --noEmit`; all in CI.
 | Layer | Choice |
 |---|---|
 | Runtime | Node 24 LTS (`.nvmrc`), TypeScript strict, npm |
-| API | NestJS 12 (ES modules, Express 5), `@nestjs/config`, `class-validator`, `@nestjs/jwt`, `@nestjs/throttler`, `helmet`, `cookie-parser`, `argon2` |
+| API | NestJS 12 (ES modules, Express 5), `@nestjs/config`, `class-validator`, `@nestjs/jwt`, `@nestjs/throttler`, `@nestjs/swagger`, `helmet`, `cookie-parser`, `argon2` |
 | Data | PostgreSQL 17, Prisma (schema, migrations, client) |
 | Web | React 19 + Vite SPA, TanStack Query, CSS Modules on OTOQI's colour tokens, Fontsource (DM Sans), Phosphor icons |
 | Tests | Vitest everywhere. API: supertest, Testcontainers. Web: Testing Library, MSW. Flows: Playwright (Chromium) on the compose stack |
@@ -155,12 +155,14 @@ api/
 ├── src/
 │   ├── main.ts                             create, configureApp(app), listen
 │   ├── app.setup.ts                        configureApp(): API_PREFIX + versioning, JSON body only, helmet, cookie-parser, no-store, trust proxy, shutdown hooks
+│   ├── openapi.ts                          setupOpenApi(): the OpenAPI document and Swagger UI at /api/docs
 │   ├── app.module.ts                       config, database, throttler; APP_GUARD AuthGuard → PermissionsGuard; APP_FILTER
 │   ├── config/
 │   │   └── env.validation.ts               env class validated by ConfigModule at boot
 │   ├── common/
 │   │   ├── decorators/public.decorator.ts  read by both guards
 │   │   ├── errors/error-messages.ts        ERROR_MESSAGES, one place; forbidden(roles) names the roles allowed
+│   │   ├── errors/error.response.ts        ErrorResponse { error }: the one error body, for the OpenAPI document
 │   │   ├── filters/http-exception.filter.ts
 │   │   └── types/express-request.d.ts      request.user typed once: { id, sessionId, role }
 │   ├── database/
@@ -375,6 +377,10 @@ response carries `Cache-Control: no-store`.
   status may follow any status: the brief defines no lifecycle. Two admins on one row: the last
   write wins.
 - `scheduled_at` serialises as ISO 8601 UTC (`…T08:00:00.000Z`).
+- The OpenAPI reference is public: Swagger UI at `/api/docs`, the document at `/api/docs-json`. It is
+  generated from the code with explicit `@nestjs/swagger` decorators (`@ApiTags` per controller,
+  `@ApiOperation` per route, typed success and error responses, `@ApiBearerAuth` or
+  `@ApiCookieAuth`), and an e2e test checks that every route and both security schemes are in it.
 
 ### 5.6 Conveniences
 
@@ -389,6 +395,8 @@ response carries `Cache-Control: no-store`.
 | `configureApp(app)` | `main.ts` and the e2e setup: the tests run the real app |
 | `REFRESH_COOKIE` (name and attributes) | set by login and refresh, cleared by logout with the same attributes |
 | `loginAs(role)`, `signTestToken(payload, options?)` | every authenticated e2e case; the expired, forged, `alg: none` and HS512 cases |
+| `setupOpenApi(app)` | `configureApp`: the docs the e2e tests read are the docs production serves |
+| `ErrorResponse` | every documented error response: one schema for the contract's `{ error }` |
 
 Left out on purpose: `can()` (it would wrap `permissionsOf(role).includes()` for one caller),
 `@Roles()` (routes would name roles), `@CurrentUser()` (no handler reads the user), a policy engine,
@@ -572,6 +580,7 @@ Left out: a `<Can>` component, a `useAuth` context over the store, a generic `us
 | Privilege escalation | permission matrix enforced server side; the web app only hides controls |
 | Mass assignment, injection | whitelisted DTOs, Prisma's parameterised queries |
 | Information leaks | generic 500, no stack trace, no `X-Powered-By`, explicit `select` |
+| Public API reference | it describes the brief's own contract and holds no secret; Swagger UI's assets are checked against helmet's CSP |
 | Clickjacking, sniffing | `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`; the `.app` TLD is HSTS-preloaded |
 | Secret exposure | Secret Manager into Cloud Run at pinned versions; the Terraform state bucket private and owner-only; `.env` gitignored; CI through WIF, no key file |
 | Database reach | dedicated Cloud SQL instance, no authorised networks, TLS only, Cloud Run's socket |
@@ -675,7 +684,8 @@ Demo day: `min_instances = 1`, back to 0 after. Teardown: `terraform destroy`.
 3. **Development**: `nvm use`, `cp api/.env.example api/.env`, `docker compose up --build release`,
    `npm ci && npm run start:dev` in `api/`, `npm ci && npm run dev` in `web/`.
 4. **API**: the endpoint table, a `curl` per endpoint (login, list with filters, admin update,
-   refresh with a cookie jar), the error body, the permission matrix.
+   refresh with a cookie jar), the error body, the permission matrix, and the link to the OpenAPI
+   reference (`/api/docs`, local and public).
 5. **Tests**: one command per level.
 6. **Deploy**: first time (GCP project, state bucket, `terraform apply`, Netlify link), then every
    time (push to `main`), rollback (`gcloud run services update-traffic` to the previous revision),
@@ -718,6 +728,7 @@ PORT=3000
 | 3 | Seed | users and transports seed, CSV checks, idempotence, tests |
 | 4 | Authorization | `Permission`, the matrix, `@Public`, `@RequirePermission`, `PermissionsGuard`, tests |
 | 5 | Authentication | login (argon2id, throttle), sessions (rotation, reuse, revocation), `AuthGuard`, refresh, logout, cookie, tests |
+| 5b | API reference | `@nestjs/swagger`, `setupOpenApi`, `ErrorResponse`, the auth routes documented, the document's e2e test |
 | 6 | Transports API | list with filters, status update, the contract e2e suite |
 | 7 | Web skeleton | Vite, tokens, fonts, `shared/ui`, `shared/api`, Vitest + MSW, proxy, web checks in CI |
 | 8 | Web auth | session store, refresh, `authorizedFetch`, `useCan`, boot restore, login page, tests |
@@ -824,6 +835,13 @@ zero, the image as the unit of deploy, migrations before traffic, infrastructure
 destroyable, no long-lived key. Netlify builds the web app on its own, gated by its own typecheck
 and tests, so no Netlify token sits in GitHub. Beat: migrations at boot, deploys from a laptop, a
 service-account key in GitHub secrets. Cost: a cold start, hence `min_instances = 1` on demo day.
+
+**D16. A public OpenAPI reference generated from the code.** Swagger UI lets a reviewer try every
+endpoint, and the document is built from the controllers and DTOs, so it cannot drift: an e2e test
+fails when a route or a security scheme is missing. Explicit decorators, not the Swagger CLI plugin:
+the plugin rewrites the code through TypeScript's compiler, which Vitest does not run, so tests and
+build would see two documents. Beat: a hand-written `openapi.yaml` (drifts from the code); only the
+README table (not interactive). Cost: decorators on every controller and DTO.
 
 ## 14. Edge cases
 
