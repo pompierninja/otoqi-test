@@ -28,6 +28,7 @@ before its block; this plan only adds the decisions the design leaves open.
 - Node 24 (`.nvmrc`), npm, `npm ci` in CI. Latest stable versions at install time, exact versions in
   the lockfile.
 - English everywhere: code, docs, commits, PRs, UI copy.
+- The README's Roadmap table shows each block's state: a block's pull request flips its own row to ✅.
 - Commit trailers on every commit, exactly:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` and
   `Claude-Session: https://claude.ai/code/session_01SbqXGFyyAaNV3v5Ya4Y8uf`.
