@@ -14,7 +14,19 @@ Coming with block 10.
 
 ## Development
 
-Coming with block 1.
+Node 24 (`.nvmrc`) and npm. The API reads `api/.env` and refuses to start when a variable is
+missing or its secret is weak:
+
+```bash
+nvm use
+cp api/.env.example api/.env
+openssl rand -base64 32          # paste the output as JWT_SECRET in api/.env
+cd api
+npm ci
+npm run start:dev                # http://localhost:3000/api/v1
+```
+
+Build the API image from the repository root: `docker build -t otoqi-api api`.
 
 ## API
 
@@ -22,7 +34,16 @@ Coming with blocks 5 and 6.
 
 ## Tests
 
-Coming with block 1.
+In `api/`:
+
+```bash
+npm run lint        # ESLint with typed rules, then Prettier
+npm run typecheck   # tsc --noEmit
+npm test            # unit tests
+npm run test:e2e    # the application over HTTP
+```
+
+CI runs the same four commands on every pull request and on every push to `main`.
 
 ## Deploy
 
