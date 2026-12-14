@@ -17,5 +17,17 @@ services:
       retries: 10
       start_period: 10s
 
+  release:
+    build: api
+    command: [npx, prisma, migrate, deploy]
+    environment:
+      DATABASE_HOST: db
+      DATABASE_USER: otoqi
+      DATABASE_PASSWORD: otoqi # dev only
+      DATABASE_NAME: otoqi
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:
