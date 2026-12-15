@@ -31,9 +31,12 @@ export class AuthGuard implements CanActivate {
     }
     const request = context.switchToHttp().getRequest<Request>();
     const sessionId = this.verifiedSessionId(request);
+    if (sessionId === null) {
+      throw new UnauthorizedException(ERROR_MESSAGES.unauthorized);
+    }
     // Who and which role come from the database, never the token: a demotion applies at once.
-    const user = sessionId === null ? null : await this.sessions.liveUser(sessionId);
-    if (!sessionId || !user) {
+    const user = await this.sessions.liveUser(sessionId);
+    if (user === null) {
       throw new UnauthorizedException(ERROR_MESSAGES.unauthorized);
     }
     request.user = { id: user.id, sessionId, role: user.role };
