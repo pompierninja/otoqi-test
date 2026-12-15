@@ -88,7 +88,8 @@ These hold for every block and are what a review checks first.
 - Client state stays local (`useState`); shared, it is a store read with `useSyncExternalStore`, as
   the session is. No global state library.
 
-**Comments**: none by default; one line only for a why the code cannot show.
+**Comments**: none by default; a one-line `/** … */` above a helper whose contract its name does
+not tell, saying what it does and why; one line for a non-obvious why elsewhere.
 
 **No hacks, no whack-a-mole**: a defect is fixed at its cause, once, everywhere it applies.
 
