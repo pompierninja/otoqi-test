@@ -762,7 +762,7 @@ web/
 | Convenience | Call sites |
 |---|---|
 | `useSession(): Session \| null` | `RequireSession`: the shell, and the role it passes down; `RequireNoSession` |
-| `useSessionEnded()`, `useLoggedOut()` | `LoginPage`: the notice; `RequireSession`: whether the login page keeps `next` |
+| `useSignOutReason()` | `LoginPage`: the notice; `RequireSession`: whether the login page keeps `next` |
 | `AppPath`, `NEXT_PARAM` | the route table, the layouts, the navigation, the home tiles, the tests and the flows |
 | `safeNextPath(next, origin)` | `RequireNoSession` |
 | `FEATURES` | `AppShell`'s navigation, `HomePage`'s tiles |
