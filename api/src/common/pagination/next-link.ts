@@ -6,8 +6,7 @@ const NEXT_RELATION = 'next';
 // URL parses absolute URLs only: this origin is added to read the request's path, then dropped.
 const PLACEHOLDER_ORIGIN = 'http://placeholder.invalid';
 
-// This request again with the next cursor. Only its path and query are kept, never a host, which
-// the client controls: the reference is root-relative, as RFC 8288 allows.
+/** The Link to this request with the next cursor, root-relative: the client controls the Host. */
 export function nextLink(requestUrl: string, cursor: string): string {
   const url = new URL(requestUrl, PLACEHOLDER_ORIGIN);
   url.searchParams.set(CURSOR_PARAM, cursor);

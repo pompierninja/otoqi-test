@@ -5,7 +5,7 @@ import type { TransportField } from './types/transport-field.js';
 // The one field that is not text: its cursor value is an instant.
 const INSTANT_FIELD: TransportField = 'scheduled_at';
 
-// A value the sorted field can hold: what a cursor for that sort may carry.
+/** Whether the sorted field can hold a value: what a cursor for that sort may carry. */
 export function isSortValue(sort: TransportField, value: string): boolean {
   if (sort === INSTANT_FIELD) {
     return isInstant(value);

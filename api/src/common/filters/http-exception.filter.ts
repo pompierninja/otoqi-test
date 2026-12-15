@@ -24,6 +24,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   }
 }
 
+/** An exception's message as one string, a validation failure's list joined, for the error body. */
 function messageOf(exception: HttpException): string {
   const body = exception.getResponse();
   if (typeof body === 'object' && 'message' in body && Array.isArray(body.message)) {

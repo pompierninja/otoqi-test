@@ -4,7 +4,7 @@ import { formatCursor } from './page-cursor.js';
 import { LINK_HEADER, TOTAL_COUNT_HEADER } from './pagination.constants.js';
 import type { Page } from './types/page.js';
 
-// The body stays the page's bare array: its total and its next page travel in headers.
+/** Writes a page's total and next link as headers, so the body stays the page's bare array. */
 export function setPageHeaders<Item extends { id: string }>(
   response: Response,
   request: Request,

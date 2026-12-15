@@ -25,6 +25,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.user.createMany({ data: users, skipDuplicates: true });
 }
 
+/** The dataset's CSV as rows to insert, skipping the header and blank lines; a bad line throws. */
 export function parseTransportsCsv(csv: string): Prisma.TransportCreateManyInput[] {
   const [, ...rows] = csv.split(LINE_BREAK);
   return rows.flatMap((row, index) =>
@@ -61,6 +62,7 @@ function parseTransport(row: string, lineNumber: number): Prisma.TransportCreate
   };
 }
 
+/** A CSV cell as one of the enum's values, else an error naming its line: no bad row goes in. */
 function enumValue<Value extends string>(
   values: Record<string, Value>,
   value: string,

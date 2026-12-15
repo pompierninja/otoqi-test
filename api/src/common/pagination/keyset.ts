@@ -1,10 +1,7 @@
 import { Prisma } from '../../generated/prisma/client.js';
 import type { PagePosition } from './types/page-position.js';
 
-// The rows after a position, in the order of its sort then its id: past its value, or on it with
-// an id past its id. The bound on the value alone repeats part of the OR, but it is the condition
-// Postgres starts an index scan from. A list plugs it into its own where clause, with the declared
-// order of its sorted field's values when that field is an enum.
+/** Keyset where clause: the rows past a position's sort value, or on it and past its id. */
 export function rowsAfter(
   { value, id }: PagePosition,
   sort: string,
@@ -13,12 +10,13 @@ export function rowsAfter(
 ) {
   const bound = boundsOf(value, order, enumOrder);
   return {
+    // Repeats part of the OR, but this bound alone is what Postgres starts an index scan from.
     [sort]: bound.from,
     OR: [{ [sort]: bound.past }, { id: boundsOf(id, order).past }],
   };
 }
 
-// Prisma compares an enum by equality only, so an enum's bounds list its values on each side.
+/** Inclusive and strict bounds; as Prisma tests enums by equality, an enum's bounds list values. */
 function boundsOf(value: string, order: Prisma.SortOrder, enumOrder?: readonly string[]) {
   if (enumOrder !== undefined) {
     const inOrder = order === Prisma.SortOrder.asc ? enumOrder : enumOrder.toReversed();
