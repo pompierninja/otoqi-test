@@ -55,20 +55,21 @@ chosen on purpose, not an oversight.
 ## 5. A plan in reviewable blocks
 
 The [implementation plan](docs/superpowers/plans/) splits the work into blocks, each one
-pull request small enough to review in one sitting. It started with thirteen; pagination (6b) and
-a polish pass (9b) came in along the way. It fixes the names, signatures, constants and
-tests once, so blocks written separately fit together.
+pull request small enough to review in one sitting. It started with thirteen, 0 to 12; the API
+reference (5b), pagination (6b) and a polish pass (9b) came in along the way, sixteen in all. It
+fixes the names, signatures, constants and tests once, so blocks written separately fit together.
 
 ## 6. One agent per block
 
-Each block is implemented by a fresh Claude agent that receives the design, the rules and its
-block's tasks. It works test-first and commits in small, conventional steps. Before opening the
-pull request, it:
+Block 0, the first commit, was the main session's. Every later block is implemented by a fresh
+Claude agent that receives the design, the rules and its block's tasks. It works test-first and
+commits in small, conventional steps. Before opening the pull request, it:
 
 1. runs lint, type checks, unit and end-to-end tests;
 2. re-reads its diff against the rules;
-3. re-reads the design and its block, to check it delivered exactly what was asked, nothing more;
-4. waits for CI to pass.
+3. re-reads the design and its block, to check it delivered exactly what was asked, nothing more.
+
+Once the pull request is open, it waits for CI to pass.
 
 ## 7. Review, iterate, merge
 
