@@ -7,6 +7,7 @@ const SOCKET_DIRECTORY_PREFIX = '/';
 const SOCKET_AUTHORITY_HOST = 'localhost';
 const SOCKET_HOST_PARAMETER = 'host';
 
+/** The settings as a Postgres URL; a socket directory (Cloud SQL) goes in the host parameter. */
 export function databaseUrl(env: DatabaseSettings): string {
   const user = encodeURIComponent(env.DATABASE_USER);
   const password = encodeURIComponent(env.DATABASE_PASSWORD);
@@ -18,7 +19,7 @@ export function databaseUrl(env: DatabaseSettings): string {
     : url;
 }
 
-// For the Prisma CLI and the seed, which run outside Nest with the database variables alone.
+/** The same URL from the environment alone, for the Prisma CLI and the seed, outside Nest. */
 export function databaseUrlFromEnvironment(environment: NodeJS.ProcessEnv): string {
   return databaseUrl({
     DATABASE_HOST: required(environment, 'DATABASE_HOST'),

@@ -7,6 +7,7 @@ import { normalizeEmail } from '../email.js';
 // can only ever lock out the accounts it tries.
 @Injectable()
 export class LoginThrottlerGuard extends ThrottlerGuard {
+  /** The key an attempt counts against: the client's address and the normalized email it sends. */
   protected override async getTracker(request: Request): Promise<string> {
     const address = await super.getTracker(request);
     // As JSON, no address and email can spell another pair's key.
@@ -14,7 +15,7 @@ export class LoginThrottlerGuard extends ThrottlerGuard {
   }
 }
 
-// Guards run before validation: the body is the client's JSON as sent, or nothing.
+/** The body's email, normalized, if any: guards run before validation, on the body as sent. */
 function emailOf(request: Request): string | undefined {
   const body: unknown = request.body;
   const email =

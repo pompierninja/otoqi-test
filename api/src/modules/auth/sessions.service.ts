@@ -25,14 +25,16 @@ export class SessionsService {
     return { sessionId: id, secret, expiresAt, userId };
   }
 
-  // Read from the user's side: one statement, where a nested select from the session sends two.
+  /** The user behind a session neither revoked nor expired, or null: who a request acts as. */
   liveUser(sessionId: string): Promise<Account | null> {
+    // Read from the user's side: one statement, where a nested select from the session sends two.
     return this.prisma.user.findFirst({
       where: { sessions: { some: { id: sessionId, ...liveAt(new Date()) } } },
       select: { id: true, role: true },
     });
   }
 
+  /** Moves a live session to a new secret; a stale secret revokes the session as a stolen copy. */
   async rotate(sessionId: string, secret: string): Promise<SessionSecret | null> {
     const nextSecret = generateSecret();
     // Compare-and-set: only the current secret of a live session moves it to the next one.
@@ -85,6 +87,7 @@ function hashSecret(secret: string) {
   return createHash(REFRESH_HASH_ALGORITHM).update(secret).digest();
 }
 
+/** The where clause of a session neither revoked nor expired at that instant. */
 function liveAt(now: Date) {
   return { revoked_at: null, expires_at: { gt: now } } satisfies Prisma.SessionWhereInput;
 }
