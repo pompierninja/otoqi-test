@@ -10,14 +10,15 @@ import { Wordmark } from '../../../shared/ui/Wordmark';
 import { AUTH_ERRORS, LOGIN_COPY } from '../auth.copy';
 import { loginErrorMessage } from '../helpers/loginErrorMessage';
 import { useLogin } from '../hooks/useLogin';
-import { useSessionEnded } from '../session/sessionStore';
+import { useSignOutReason } from '../session/sessionStore';
+import { SignOutReason } from '../types/signOutReason';
 import styles from './LoginPage.module.css';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const emailRef = useRef<HTMLInputElement>(null);
-  const sessionEnded = useSessionEnded();
+  const sessionEnded = useSignOutReason() === SignOutReason.SessionEnded;
   const { mutate: logIn, isPending, error } = useLogin();
   const errorMessage = error && loginErrorMessage(error);
   const credentialsRejected = errorMessage === AUTH_ERRORS.invalidCredentials;
