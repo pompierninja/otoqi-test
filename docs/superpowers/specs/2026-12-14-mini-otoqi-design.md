@@ -645,7 +645,9 @@ web/
     │   │   ├── components/Pagination.tsx   the range, Previous and Next
     │   │   └── types/                      Page<T>, PageQuery, CursorStack, PaginationProps
     │   ├── helpers/initials.ts             an avatar's two letters
-    │   ├── ui/                             Button, TextField, ComboBox, Wordmark, Alert, Spinner, EmptyState, SkeletonRows, Avatar
+    │   ├── hooks/useCopyToClipboard.ts     the copy button's write and its feedback
+    │   ├── ui/                             Button, Field, TextField, ComboBox, ComboBoxItem, Wordmark, Alert, Spinner, EmptyState, SkeletonRows, Avatar, CopyableText, VisuallyHidden
+    │   ├── types/                          one per file: the shared components' props, ApiResponse, ErrorBody
     │   └── styles/                         tokens.css, base.css
     └── test/                               Vitest setup, MSW server, renderWithProviders()
 ```
@@ -912,8 +914,9 @@ browser ─► Netlify   /         static SPA
 curl    ─► Cloud Run otoqi-api (Bearer)
 ```
 
-Terraform, one root module split by concern (`backend.tf`, `variables.tf`, `database.tf`,
-`secrets.tf`, `iam.tf`, `registry.tf`, `run.tf`, `wif.tf`, `outputs.tf`), in the project's own GCP
+Terraform, one root module split by concern (`backend.tf`, `versions.tf`, `variables.tf`,
+`apis.tf`, `database.tf`, `secrets.tf`, `iam.tf`, `registry.tf`, `run.tf`, `wif.tf`, `outputs.tf`),
+in the project's own GCP
 project created once by hand, state in a private, versioned, owner-only bucket (it holds the
 generated passwords, so it is treated as a secret store):
 - Cloud SQL PostgreSQL 17, `edition = "ENTERPRISE"` on its smallest shared-core tier,
@@ -1200,7 +1203,7 @@ Named on purpose; the README carries this list as is.
 | Secrets kept out of Terraform state | the state bucket is locked down as a secret store | write-only arguments and ephemeral resources |
 | Database resilience | the data is the seed | a regional private-IP instance, backups with point-in-time recovery, deletion protection, connection pooling |
 | Fetch Metadata checks | no form-encoded endpoint exists, and `SameSite=Strict` with JSON-only bodies already closes CSRF | add them with the first form endpoint |
-| Revocation at scale | one primary-key read per request is cheap here | a Redis or Memorystore set of revoked session ids in front of it |
+| Revocation at scale | one statement per request, two primary-key lookups, is cheap here | a Redis or Memorystore cache of revoked sessions and current roles in front of it |
 | A base image pinned by digest | rebuilds should pick up Node's patches without a bot to move the pin | digest pins kept current by Renovate |
 | Indexes for the other sort columns | ops read the list by schedule, which is indexed; a page sorted by another column reads and sorts every matching row: instant at 230, 90 ms on a million | an index `(column, id)` per sort the web app offers, and one per filter with it |
 | A total that does not count | the count reads every matching row: instant at 230, 59 ms for 250,000 of a million | the planner's estimate, or "more than N" past a cap |
