@@ -560,6 +560,12 @@ OTOQI's own identity, read from the CSS variables of otoqi.com and matched to it
   origin only. The top bar's wears the role's initial, since the session holds a role, not an
   email. Small (`--avatar-size`, its letters `--text-xs`), flat, `aria-hidden`: the name is always
   written beside it.
+- **Copy**: the Transport ID and the plate, the two values ops paste elsewhere, carry a copy button
+  (`CopyableText`). It fades in when the value is hovered or the button focused, and stays shown
+  on a touch screen; it is always laid out, so it never moves the row, and a 24px target. A
+  click writes the value through the Clipboard API, turns the icon into a check (or a warning when
+  the browser refuses) for a moment, and says it in a polite live region, not a status role,
+  which the row keeps for its own confirmation.
 
 Screens:
 - **Login**, a portal: on `--grey-50`, one white card centred in the viewport (about 400px, a 1px
@@ -701,6 +707,7 @@ web/
 | `readPage(response)`, `useCursorStack()`, `Pagination` | `transportsApi.list`; `TransportsPage` |
 | `formatScheduledAt(iso)`, `countryName(code)` | the table cells, the country filter |
 | `Avatar` (`initials`) | the driver cells, the top bar |
+| `CopyableText` (`useCopyToClipboard`) | the Transport ID and plate cells |
 | `STATUS_TONE` | `StatusBadge`, `StatusSelect`; a status without a tone does not compile |
 | `renderWithProviders(ui, options?)` | every page test: a fresh `QueryClient`; with `permissions`, the table and select tests |
 
