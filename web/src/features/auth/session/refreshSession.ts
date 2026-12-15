@@ -5,8 +5,7 @@ import { endSession, setSession } from './sessionStore';
 
 let inFlight: Promise<Session> | null = null;
 
-// The API reads a secret presented twice as a stolen copy and ends the session, so callers in this
-// tab share one refresh, and the lock queues the other tabs until its cookie is rotated.
+/** One refresh at a time across tabs, shared in this one: a secret sent twice ends the session. */
 export function refreshSession(): Promise<Session> {
   inFlight ??= navigator.locks.request(REFRESH_LOCK_NAME, refreshAndStore).finally(() => {
     inFlight = null;

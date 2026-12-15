@@ -17,14 +17,14 @@ export function setSession(next: Session): void {
   notify();
 }
 
-// The user's own choice, or a first visit: nothing to tell them.
+/** Signs out quietly, on the user's own choice or a first visit: nothing to tell them. */
 export function clearSession(): void {
   session = null;
   sessionEnded = false;
   notify();
 }
 
-// The API refused a renewal. A page that held no session (a first visit) has nothing to report.
+/** Signs out on a refused renewal: the login page says so if this page held a session. */
 export function endSession(): void {
   sessionEnded = session !== null;
   session = null;

@@ -22,7 +22,7 @@ export const transportsApi = {
   },
 };
 
-// A filter left at "All" and the first page's cursor are undefined: their parameters are left out.
+/** The defined values as parameters: a filter at "All" and the first page's cursor are left out. */
 function searchParams(query: TransportQuery): URLSearchParams {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
