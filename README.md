@@ -330,13 +330,21 @@ In `web/`:
 
 ```bash
 npm run lint        # ESLint with typed and React hooks rules, then Prettier
-npm run typecheck   # tsc -b, the app and the Vite config
+npm run typecheck   # tsc -b, the app, the Vite config and the browser flows
 npm test            # Vitest in jsdom: Testing Library drives the pages, MSW stands in for the API
 npm run build       # the static bundle, in dist/
+npm run e2e         # Playwright drives Chromium through the main flows, on the compose stack
 ```
 
 The tests run in the Europe/Paris time zone, whatever the machine's, so the dates they check read
-the same everywhere. CI runs the same four commands in a second job.
+the same everywhere. CI runs the first four commands in a second job.
+
+The browser flows need the [compose stack](#quick-start) running, and Chromium installed once with
+`npx playwright install chromium`. They cover the happy path and the critical case: an admin
+filters, changes a status and keeps it across a reload, then a viewer gets badges and no select.
+The admin's flow puts the status back, so they rerun on the same data. CI runs them in a third job,
+after `docker compose up --build --wait`, which also builds both images and runs the release job
+before any deploy.
 
 In `infra/`, with Terraform 1.15:
 
@@ -346,7 +354,7 @@ terraform init -backend=false     # the providers of the lock file, without the 
 terraform validate                # the configuration holds together
 ```
 
-CI runs the same three commands in a third job, and refuses providers the lock file does not list.
+CI runs the same three commands in a fourth job, and refuses providers the lock file does not list.
 
 ## API
 
@@ -498,7 +506,7 @@ request meets no cold start; a plain `terraform apply` scales back to zero after
 
 ### Every push to `main`
 
-Once the `api`, `web` and `terraform` checks pass, the `deploy` job of
+Once the `api`, `web`, `flows` and `terraform` checks pass, the `deploy` job of
 [`ci.yml`](.github/workflows/ci.yml) signs in as the deployer through federation, then:
 1. builds the API's image for `linux/amd64`, tags it with the commit's SHA and pushes it to the
    registry;
@@ -558,6 +566,7 @@ api/                     NestJS API
     ├── database/        Prisma service, connection URL, seed
     └── modules/         auth (who you are), authorization (what you may do), transports
 web/                     React app (blocks 7 to 9b)
+├── e2e/                 Playwright flows, run on the compose stack
 └── src/
     ├── app/             the root: restores the session at boot, then the login page or the shell
     ├── features/        one folder per feature: auth (sign-in, the session in memory, its refresh),
@@ -590,7 +599,7 @@ Built in sixteen blocks, one pull request each, every one checked by CI and the 
 | ✅ | 8 | Web auth: session, refresh, sign-in |
 | ✅ | 9 | Web transports: list, filters, sort, pages, status update |
 | ✅ | 9b | Polish: feedback states, searchable filters, motion, responsive, accessibility |
-| ⏳ | 10 | Full stack with Docker Compose, browser tests |
+| ✅ | 10 | Full stack with Docker Compose, browser tests |
 | ✅ | 11 | Infrastructure: Terraform for Cloud Run, Cloud SQL and secrets |
 | ✅ | 12 | Delivery: deploy on every push to `main`, Netlify, first release |
 

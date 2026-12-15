@@ -732,14 +732,22 @@ Design §6.5 is the contract. Run after block 9, on the real screens.
 
 ### Task 10.2: Browser flows
 
-**Files:** Create `web/playwright.config.ts`, `web/e2e/flows.spec.ts`; modify `ci.yml` (job
-`flows`).
+**Files:** Create `web/playwright.config.ts`, `web/tsconfig.e2e.json`, `web/e2e/flows.spec.ts`;
+modify `web/package.json` (`e2e`), `web/tsconfig.json`, `ci.yml` (job `flows`).
 
-- [ ] **Step 1: Tests** (Chromium, `baseURL` `http://localhost:8080`): `shows the credentials error
-  on a wrong password`; `lets a viewer filter and see badges without a status control`; `lets an
-  admin change a status without a reload`; `keeps the session across a reload`.
+The flows show the browser layer, not a second copy of the Vitest suites: the happy path and the
+critical case, two tests, selectors by role and label only.
+
+- [ ] **Step 1: Tests** (Chromium, `baseURL` `http://localhost:8080`, no `webServer`: the compose
+  stack is the server; traces on first retry, one retry in CI):
+  - `lets an admin filter, change a status and keep it across a reload`: filter by a country through
+    the searchable combobox, change a row's status with its select and see it saved without a
+    reload, reload and still be signed in with the new status; the row's status is restored at the
+    end, so the test reruns on the same database;
+  - `shows a viewer badges and no status control`.
 - [ ] **Step 2:** Run against the compose stack: PASS. CI job `flows`: `docker compose up --build
-  --wait`, install Chromium, `npm run e2e`. Commit `test(web): cover the main flows in a browser`.
+  --wait`, install Chromium, `npm run e2e`, the report uploaded on failure, `docker compose down
+  -v`; `deploy` needs it. Commit `test(web): cover the main flows in a browser`.
 
 ## Block 11: Infrastructure (`feat/11-infra`)
 
