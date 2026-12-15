@@ -55,6 +55,7 @@
   --header-row-height: 2.75rem;
   --badge-width: 5.5rem;
   --cell-message-width: 15rem;
+  --tile-min-width: 20rem;
 
   --button-radius: 100px;
   --input-radius: 8px;
@@ -81,6 +82,8 @@
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
   --focus-halo-width: 3px;
+  --current-mark-width: 2px;
+  --current-mark-offset: 0.5em;
   --focus-halo: color-mix(in srgb, var(--grey-900) 12%, transparent);
   --error-halo: color-mix(in srgb, var(--red-500) 18%, transparent);
   --disabled-opacity: 0.4;

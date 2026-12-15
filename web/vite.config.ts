@@ -3,7 +3,12 @@ import { defineConfig } from 'vitest/config';
 
 const API_PATH = '/api';
 const DEFAULT_API_PROXY_TARGET = 'http://localhost:3000';
-const LIBRARIES_CHUNK = 'libraries';
+const REACT_CHUNK = {
+  name: 'react',
+  test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
+  priority: 1,
+};
+const LIBRARIES_CHUNK = { name: 'libraries', test: /node_modules/ };
 // Dates show in the viewer's zone, so tests pin one, the same on every machine and in CI.
 const TEST_TIME_ZONE = 'Europe/Paris';
 
@@ -19,9 +24,8 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rolldownOptions: {
       output: {
-        // The libraries change less often than the app: in a file of their own, a deploy of the app
-        // leaves them cached, and the page preloads both at once.
-        codeSplitting: { groups: [{ name: LIBRARIES_CHUNK, test: /node_modules/ }] },
+        // Cached apart from the app; React's own file keeps each under Vite's 500 kB warning.
+        codeSplitting: { groups: [REACT_CHUNK, LIBRARIES_CHUNK] },
       },
     },
   },

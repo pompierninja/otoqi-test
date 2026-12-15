@@ -43,3 +43,42 @@
     box-shadow: var(--shadow-over-block);
   }
 }
+
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+}
+
+.links {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--compact-control-height);
+  border-radius: var(--input-radius);
+  color: var(--grey-700);
+  font-weight: var(--weight-medium);
+  text-decoration: underline transparent var(--current-mark-width);
+  text-underline-offset: var(--current-mark-offset);
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    text-decoration-color var(--duration-fast) var(--ease-out);
+}
+
+.link:hover {
+  color: var(--grey-900);
+}
+
+/* Underlined as well as red, so colour is not the current page's only mark. */
+.link[aria-current='page'] {
+  color: var(--red-500);
+  text-decoration-color: currentcolor;
+}
