@@ -1,6 +1,8 @@
 /* Scrolls both ways inside its card above the breakpoint, so the header stays in view; below it,
    sideways only. Its sticky cells stack among themselves, under the top bar. */
 .card {
+  /* Holds its cells' hidden live regions, which would otherwise stretch the page. */
+  position: relative;
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
