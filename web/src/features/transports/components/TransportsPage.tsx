@@ -1,4 +1,3 @@
-import { useLocation } from 'react-router';
 import { Pagination } from '../../../shared/pagination/components/Pagination';
 import { useCursorStack } from '../../../shared/pagination/hooks/useCursorStack';
 import { PAGE_SIZE } from '../../../shared/pagination/pagination.constants';
@@ -19,9 +18,8 @@ import styles from './TransportsPage.module.css';
 import { TransportTable } from './TransportTable';
 
 export function TransportsPage() {
-  const { filters, sort, setFilters, setSort } = useTransportsSearch();
-  const { search } = useLocation();
-  const { cursor, pageIndex, goToNext, goToPrevious } = useCursorStack(search);
+  const { filters, sort, viewKey, setFilters, setSort } = useTransportsSearch();
+  const { cursor, pageIndex, goToNext, goToPrevious } = useCursorStack(viewKey);
   const {
     data: page,
     isPending,
