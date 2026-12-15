@@ -49,15 +49,15 @@ before its block; this plan only adds the decisions the design leaves open.
 | `API_PREFIX`, `API_VERSION`, `API_ROOT`, `APP_OPTIONS` | `api/src/app.constants.ts` | `'api'`, `'1'`, `'/api/v1'`, `{ bodyParser: false }` |
 | `SECOND_MS`, `MINUTE_MS`, `HOUR_MS` | `api/src/common/constants/time.constants.ts` | `1000` and its multiples: every duration is written in these units |
 | `ERROR_MESSAGES` | `api/src/common/errors/error-messages.ts` | strings `invalidCredentials` ('Invalid credentials'), `unauthorized` ('Unauthorized'), `transportNotFound` ('Transport not found'), `invalidCursor` ('Invalid cursor'), `tooManyRequests` ('Too many requests'), `internal` ('Internal server error'); and `forbidden(roles: readonly string[])`, which gives 'Forbidden — admin role required' for `['admin']`, the roles joined by ' or ' |
-| `DB_POOL_SIZE`, `SEED_POOL_SIZE` | `api/src/database/database.constants.ts` | `3`, `1` |
+| `DB_POOL_SIZE` | `api/src/database/database.constants.ts` | `3` (the seed's own pool, `SEED_POOL_SIZE` = `1`, at the top of `api/src/seed/seed.main.ts`) |
 | `ARGON2_OPTIONS` | `api/src/modules/auth/auth.constants.ts` | `{ type: argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 }` |
 | `ACCESS_TOKEN_TTL_SECONDS` | same | `3600` |
 | `SESSION_TTL_MS` | same | `12 * HOUR_MS` |
 | `REFRESH_SECRET_BYTES` | same | `32` |
 | `REFRESH_COOKIE` | same | name `'__Secure-refresh_token'`; options `httpOnly: true, secure: true, sameSite: 'strict', path: '/api/v1/auth'` built from `API_ROOT` and `AUTH_ROUTE` |
-| `LOGIN_THROTTLE` | same | `{ name: 'login', ttl: MINUTE_MS, limit: 10 }` |
+| `LOGIN_THROTTLE` | same | `{ ttl: MINUTE_MS, limit: 10 }`: the only throttler keeps the default name, so its headers carry no suffix |
 | `AUTH_ROUTE`, `TRANSPORTS_ROUTE` | `auth.constants.ts`, `transports.constants.ts` | `'auth'`, `'transports'` |
-| `MIN_PAGE_SIZE`, `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` | `api/src/modules/transports/transports.constants.ts` | `1`, `50`, `100` |
+| `MIN_PAGE_SIZE`, `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` | `api/src/common/pagination/pagination.constants.ts` | `1`, `50`, `100` |
 | `TOTAL_COUNT_HEADER`, `LINK_HEADER` | same | `'X-Total-Count'`, `'Link'` |
 | `Permission` | `api/src/modules/authorization/permission.enum.ts` | `TransportsRead = 'transports:read'`, `TransportsUpdateStatus = 'transports:update-status'` |
 | `IS_PUBLIC_KEY`, `PERMISSION_KEY` | next to their decorators | `'isPublic'`, `'permission'` |
@@ -67,7 +67,7 @@ before its block; this plan only adds the decisions the design leaves open.
 | `REFETCH_INTERVAL_MS` | `web/src/features/transports/transports.constants.ts` | `30_000` |
 | `STATUS_TONE` | `web/src/features/transports/transports.constants.ts` | `Record<TransportStatus, Tone>` |
 | `REFRESH_LOCK_NAME` | `web/src/features/auth/auth.constants.ts` | `'otoqi-refresh'` |
-| Scripts, `api/package.json` | | `build`, `start`, `start:dev`, `lint`, `typecheck`, `test`, `test:e2e` (`vitest run --config vitest.config.e2e.ts`), `release` (`prisma migrate deploy && node dist/database/seed.main.js`) |
+| Scripts, `api/package.json` | | `build`, `start`, `start:dev`, `lint`, `typecheck`, `test`, `test:e2e` (`vitest run --config vitest.config.e2e.ts`), `release` (`prisma migrate deploy && node dist/seed/seed.main.js`) |
 | Scripts, `web/package.json` | | `dev`, `build`, `preview`, `lint`, `typecheck`, `test` (`vitest run`), `e2e` (`playwright test`) |
 
 ## Review Focus
