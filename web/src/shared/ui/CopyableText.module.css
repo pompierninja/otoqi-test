@@ -1,0 +1,52 @@
+.copyable {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Always laid out, only faded: appearing on hover never moves the row. */
+.button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--copy-button-size);
+  block-size: var(--copy-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--input-radius);
+  background: transparent;
+  color: var(--grey-600);
+  font-size: var(--text-md);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.copyable:hover .button,
+.button:focus-visible,
+.button[data-state='copied'],
+.button[data-state='failed'] {
+  opacity: 1;
+}
+
+.button:hover {
+  background-color: var(--grey-50);
+  color: var(--grey-900);
+}
+
+.button[data-state='copied'] {
+  color: var(--green-500);
+}
+
+.button[data-state='failed'] {
+  color: var(--red-700);
+}
+
+/* No hover on a touch screen: the button stays visible, quietly. */
+@media (hover: none) {
+  .button {
+    opacity: 1;
+  }
+}

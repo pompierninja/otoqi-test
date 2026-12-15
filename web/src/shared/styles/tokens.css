@@ -69,6 +69,8 @@
   --trigger-size: 2rem;
   --icon-size: 1.25rem;
   --avatar-size: 1.75rem;
+  /* The smallest target WCAG 2.2 accepts (2.5.8): 24px. */
+  --copy-button-size: 1.5rem;
   --flag-width: 1.125rem;
   --flag-radius: 2px;
   /* A white band would melt into the page without it. */

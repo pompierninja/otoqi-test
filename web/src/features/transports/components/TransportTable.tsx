@@ -1,5 +1,6 @@
 import { CaretDownIcon, CaretUpDownIcon, CaretUpIcon, type Icon } from '@phosphor-icons/react';
 import { Avatar } from '../../../shared/ui/Avatar';
+import { CopyableText } from '../../../shared/ui/CopyableText';
 import { SkeletonRows } from '../../../shared/ui/SkeletonRows';
 import { useCan } from '../../auth/hooks/useCan';
 import { Permission } from '../../auth/types/permission';
@@ -76,9 +77,14 @@ export function TransportTable({ transports, stale, sort, onSortChange }: Transp
               return (
                 <tr key={transport.id}>
                   <th scope="row" className={styles.code}>
-                    {transport.id}
+                    <CopyableText text={transport.id} label={COLUMN_LABEL.id} />
                   </th>
-                  <td className={styles.code}>{transport.vehicle_plate}</td>
+                  <td className={styles.code}>
+                    <CopyableText
+                      text={transport.vehicle_plate}
+                      label={COLUMN_LABEL.vehicle_plate}
+                    />
+                  </td>
                   <td>{transport.from_location}</td>
                   <td>{transport.to_location}</td>
                   <td>
