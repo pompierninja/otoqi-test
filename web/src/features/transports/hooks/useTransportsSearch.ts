@@ -9,6 +9,8 @@ export function useTransportsSearch() {
   const view = parseListView(searchParams);
   return {
     ...view,
+    // The view as its canonical URL parameters: one key per view, however its address was typed.
+    viewKey: String(listViewSearch(view)),
     setFilters: (filters: TransportFilters) =>
       setSearchParams(listViewSearch({ ...view, filters })),
     setSort: (sort: Sort) => setSearchParams(listViewSearch({ ...view, sort })),
