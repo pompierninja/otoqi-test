@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { COPY_FEEDBACK_MS, CopyState } from '../ui/ui.constants';
 
+/** Copies text, then shows copied or failed for a moment before idle: the button's feedback. */
 export function useCopyToClipboard() {
   const [state, setState] = useState(CopyState.Idle);
   const resetTimer = useRef<number>(undefined);

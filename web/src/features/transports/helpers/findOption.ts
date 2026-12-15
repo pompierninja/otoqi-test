@@ -1,4 +1,4 @@
-// A select's value is a plain string: this reads it back as the option it names, if any.
+/** A select's plain string value read back as the option it names, or undefined. */
 export function findOption<Option extends string>(
   options: readonly Option[],
   value: string,

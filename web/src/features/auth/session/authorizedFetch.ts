@@ -6,6 +6,7 @@ import { AUTHORIZATION_HEADER, BEARER_SCHEME } from '../auth.constants';
 import { refreshSession } from './refreshSession';
 import { getSession } from './sessionStore';
 
+/** http with the access token; without one, or on a 401, refreshes once and retries. */
 export async function authorizedFetch<T>(
   path: string,
   init: RequestInit = {},
