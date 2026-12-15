@@ -16,7 +16,7 @@ export function HomePage() {
         <p className={styles.description}>{HOME_COPY.description}</p>
       </div>
       <ul className={styles.tiles}>
-        {FEATURES.map(({ path, title, icon: Icon }) => (
+        {FEATURES.map(({ path, title, icon: Icon, Summary }) => (
           <li key={path} className={styles.tile}>
             <h2 className={styles.tileTitle}>
               <Link to={path} className={styles.tileLink}>
@@ -25,6 +25,7 @@ export function HomePage() {
                 <ArrowRightIcon className={styles.arrow} aria-hidden />
               </Link>
             </h2>
+            <Summary path={path} />
           </li>
         ))}
       </ul>

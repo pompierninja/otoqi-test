@@ -15,6 +15,8 @@ export const TRANSPORTS_COPY = {
   noMatch: 'No transports match these filters.',
   emptiedPage: 'No transports left on this page.',
   loadError: 'The transports could not be loaded.',
+  inTotal: 'in total',
+  countsError: 'The counts could not be loaded.',
   retry: 'Retry',
   retrying: 'Retrying…',
   statusOf: (id: string) => `Status of ${id}`,
