@@ -63,7 +63,12 @@ table gained flags, avatars and copy buttons; every state, at 1280px and 390px, 
 
 ## The app
 
-Signed in, you land on the transport list, its total in the title:
+Every page has its own address: `/login`, `/home` and `/transports`. A link opened signed out goes
+through the login page, then on to the page it named, never to another site. Signed in, you land
+on the home page, where the Transports tile counts the transports and those at risk; the at-risk
+count opens the list filtered by it. The top bar leads to Home and Transports.
+
+The transport list shows its total in the title:
 
 - **Filter** by status and country: type to narrow either list, or pick from it, each country with
   its flag and each status with its badge. "All" clears one filter, "Reset" both.
@@ -71,6 +76,10 @@ Signed in, you land on the transport list, its total in the title:
   scheduled order.
 - **Page** through it fifty transports at a time, with Previous and Next. A new filter or sort
   starts again from the first page.
+- **Share** a view: the filters and the sort live in the address, under the API's own names, so
+  `/transports?status=atRisk&country=FR&sort=driver_name&order=desc` opens exactly that list. A
+  reload keeps it, Back returns to the view before, and defaults stay out: the plain list is
+  `/transports`. The page is not in the address, since a cursor leads forward only.
 - **Read** each row at a glance: the driver after a grey initials avatar, the country after its
   flag, the date in your own time zone with its abbreviation (`18 May 2025 10:00 CEST` in Paris).
 - **Copy** a transport's ID or plate in one click: the button shows on hover, or always on a touch
@@ -290,7 +299,7 @@ every migration is plain SQL reviewed before it is committed.
 | API | NestJS 12, ES modules, Express 5 | modules, guards and pipes give auth, permissions and validation clear homes |
 | Data | PostgreSQL 17, Prisma 7 | one readable schema for tables, enums and types; reviewed SQL migrations |
 | Auth | JWT HS256, argon2id, rotating refresh cookie | revocable sessions without new infrastructure |
-| Web | React 19, Vite 8, TanStack Query, CSS Modules on OTOQI's colour tokens, DM Sans, Phosphor icons, React Aria Components | two screens; server state is the only hard state; an accessible combobox for the filters |
+| Web | React 19, Vite 8, React Router, TanStack Query, CSS Modules on OTOQI's colour tokens, DM Sans, Phosphor icons, React Aria Components | an address for every page and view; server state is the only hard state; an accessible combobox for the filters |
 | Tests | Vitest, supertest, Testcontainers, MSW, Playwright | the real app against a real Postgres, the real UI in a real browser |
 | Infra | Cloud Run, Cloud SQL, Secret Manager, Artifact Registry, Terraform, Netlify | scale to zero, migrations before traffic, infrastructure reviewable and destroyable |
 | CI/CD | GitHub Actions, Workload Identity Federation | checks on every pull request, deploys with no long-lived key |
@@ -381,13 +390,14 @@ One command per level:
 |---|---|---|---:|---|
 | API unit | `api/` | `npm test` | 54 | Vitest on the pure functions: the environment check, the database URL, the 403 message, the permission matrix, the CSV parsing, the cursor and its sort values, the keyset condition, the next link |
 | API e2e | `api/` | `npm run test:e2e` | 124 | the real app over HTTP with supertest, on a migrated and seeded Postgres that Testcontainers starts |
-| Web | `web/` | `npm test` | 102 | Vitest in jsdom: Testing Library drives the pages, MSW stands in for the API |
+| Web | `web/` | `npm test` | 142 | Vitest in jsdom: Testing Library drives the pages, MSW stands in for the API |
 | Browser flows | `web/` | `npm run e2e` | 2 | Playwright drives Chromium through the main flows, on the compose stack |
 
 The e2e suite needs Docker running. The browser flows need the [compose stack](#quick-start)
 running, and Chromium installed once with `npx playwright install chromium`. They cover the happy
-path and the critical case: an admin filters, changes a status and keeps it across a reload, then a
-viewer gets badges and no select. The admin's flow puts the status back, so they rerun on the same
+path and the critical case: an admin signs in to the home page, opens a filtered list by its
+address, changes a status and keeps both across a reload, then a viewer reaches the list from the
+home page and gets badges and no select. The admin's flow puts the status back, so they rerun on the same
 data. The web tests run in the Europe/Paris time zone, whatever the machine's, so the dates they
 check read the same everywhere.
 
@@ -662,10 +672,10 @@ api/                          NestJS API
 web/                          React app
 ├── e2e/                      Playwright flows, run on the compose stack
 └── src/
-    ├── app/                  the root: restores the session at boot, then the login page or the shell
+    ├── app/                  the root: the routes behind the boot restore, the shell, the home page
     ├── features/
     │   ├── auth/             sign-in, the session in memory and its refresh, useCan
-    │   └── transports/       the list, its filters, sort and pages, the status select
+    │   └── transports/       the list, its filters and sort in the URL, its pages, the status select
     ├── shared/               what no feature owns
     │   ├── api/              the HTTP client; knows nothing of auth
     │   ├── pagination/       what any paged list needs: readPage, useCursorStack, Pagination
@@ -702,7 +712,7 @@ neither a magic value nor a string is written twice. The API follows the same ru
 
 ## Roadmap
 
-Built in sixteen blocks. Block 0 is the first commit, pushed to `main`; every later block is one
+Built in seventeen blocks. Block 0 is the first commit, pushed to `main`; every later block is one
 pull request, checked by CI and the main session before it is merged, the risky ones reviewed on
 GitHub.
 
@@ -724,6 +734,7 @@ GitHub.
 | ✅ | 10 | Full stack with Docker Compose, browser tests | [#32](https://github.com/pompierninja/otoqi-test/pull/32) |
 | ✅ | 11 | Infrastructure: Terraform for Cloud Run, Cloud SQL and secrets | [#21](https://github.com/pompierninja/otoqi-test/pull/21) |
 | ✅ | 12 | Delivery: deploy on every push to `main`, Netlify, first release | [#23](https://github.com/pompierninja/otoqi-test/pull/23) |
+| ✅ | 13 | Routes: a home dashboard, shareable list addresses | [#38](https://github.com/pompierninja/otoqi-test/pull/38) |
 
 Beside the blocks, the fixes of a review of the whole repository and one last feature, each in its
 own pull request:

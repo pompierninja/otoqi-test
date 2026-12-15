@@ -56,8 +56,9 @@ chosen on purpose, not an oversight.
 
 The [implementation plan](docs/superpowers/plans/) splits the work into blocks, each one
 pull request small enough to review in one sitting. It started with thirteen, 0 to 12; the API
-reference (5b), pagination (6b) and a polish pass (9b) came in along the way, sixteen in all. It
-fixes the names, signatures, constants and tests once, so blocks written separately fit together.
+reference (5b), pagination (6b) and a polish pass (9b) came in along the way, then routes (13),
+seventeen in all. It fixes the names, signatures, constants and tests once, so blocks written
+separately fit together.
 
 ## 6. One agent per block
 
