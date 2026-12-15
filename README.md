@@ -743,59 +743,9 @@ own pull request:
 - [#33](https://github.com/pompierninja/otoqi-test/pull/33) **Copy buttons** on the transport ID
   and the plate.
 
-## Decisions
-
-Each choice, and the main alternative it beat. The reasons and the costs are in the
-[design's decisions](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md#13-decisions-explained).
-
-| | Decision | Instead of |
-|---|---|---|
-| D1 | Two independent apps, the contract's types mirrored in the web app | an npm workspace with a shared package |
-| D2 | A modular monolith on Nest's conventions: feature modules, `common/`, `database/` | a flat `src/`, hexagonal or DDD layers, microservices |
-| D3 | PostgreSQL on its own Cloud SQL instance | SQLite or JSON in the container, whose disk is per instance and ephemeral |
-| D4 | Prisma: one schema for tables, enums and types, SQL migrations to review | TypeORM, Kysely, Drizzle |
-| D5 | An idempotent seed in the release job, `ON CONFLICT DO NOTHING` | data inside a migration, an upserting seed that reverts admin changes |
-| D6 | argon2id at 19 MiB, t=2, p=1 | scrypt, bcrypt, PBKDF2 |
-| D7 | A one-hour JWT bound to a session read on every request, with its user's role | a stateless token, a deny-list in Redis, RS256 |
-| D8 | The session as the refresh token's family: one hash, rotated by compare-and-set | a table of every issued token, a JWT refresh token, the token in `localStorage` |
-| D9 | Authentication and authorization apart; roles in data, permissions in a code matrix | role names checked in routes, permission tables, the token's role claim |
-| D10 | Login throttle: 10 a minute per client address and account | the address alone, which locked every user behind Netlify out; the email alone |
-| D11 | `/api/v1` through Nest's URI versioning | unversioned routes, where a breaking change breaks every client |
-| D12 | Keyset pagination and server-side sort, the body still the brief's array | `OFFSET`, Prisma's own cursor, a `{ data, total, next }` envelope, the whole array |
-| D13 | A React SPA with Vite, feature folders, TanStack Query, CSS Modules | Next.js, a router, Redux or Zustand, Tailwind, a UI kit |
-| D14 | Tests on what runs: real Postgres, HTTP, MSW at the network, a real browser | a mocked ORM, snapshots, coverage targets |
-| D15 | Cloud Run with a release job, Terraform, Netlify, one gated workflow with WIF | migrations at boot, deploys from a laptop, a key in GitHub secrets |
-| D16 | A public OpenAPI reference generated from the code, with explicit decorators | a hand-written `openapi.yaml`, the README table alone |
-
-## Out of scope
-
-Named on purpose, each with why not now and what we would do: the design's
-[§15](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md#15-out-of-scope), as is.
-
-| What | Why not now | What we would do |
-|---|---|---|
-| A grace window for a lost rotation response | a reload in the milliseconds after the commit is rare and fails safe, to the login page | a short reuse interval for a token whose successor was never used (Auth0, Okta) |
-| Telling a failed refresh from an ended session | any failed refresh returns to the login page | a retry state for a 5xx or a network error |
-| The client's own address behind the proxy | through Netlify the address is the edge's, so the login budget is in effect per account: anyone can keep one account locked out of the web app a minute at a time, never the others | the client address from Netlify's signed proxy header, or per-account backoff in a shared store |
-| A per-client bound on argon2id's CPU | a client that changes the email at every attempt starts a new budget each time; three instances at most cap the cost | a looser second budget per address, or rate limiting at the edge (Cloud Armor) |
-| Throttle counters shared across instances | three instances at most | a Redis store for `@nestjs/throttler` |
-| An idle timeout | a 12 h session covers a shift | an idle expiry column checked at refresh |
-| Pruning ended sessions | one small row per login | a scheduled `DELETE … WHERE expires_at < now()` |
-| An admin action to revoke a user's sessions | the statement exists, the brief has no admin UI | an endpoint behind a new permission, and an index on `sessions.user_id` |
-| A DML-only database role for the API | one app on its own instance | separate migration and runtime roles |
-| Secrets kept out of Terraform state | the state bucket is locked down as a secret store | write-only arguments and ephemeral resources |
-| Database resilience | the data is the seed | a regional private-IP instance, backups with point-in-time recovery, deletion protection, connection pooling |
-| Fetch Metadata checks | no form-encoded endpoint exists, and `SameSite=Strict` with JSON-only bodies already closes CSRF | add them with the first form endpoint |
-| Revocation at scale | one statement per request, two primary-key lookups, is cheap here | a Redis or Memorystore cache of revoked sessions and current roles in front of it |
-| A base image pinned by digest | rebuilds should pick up Node's patches without a bot to move the pin | digest pins kept current by Renovate |
-| Indexes for the other sort columns | ops read the list by schedule, which is indexed; a page sorted by another column reads and sorts every matching row: instant at 230, 90 ms on a million | an index `(column, id)` per sort the web app offers, and one per filter with it |
-| A total that does not count | the count reads every matching row: instant at 230, 59 ms for 250,000 of a million | the planner's estimate, or "more than N" past a cap |
-| Push updates | a 30 s refetch suits a demo | server-sent events |
-| Concurrent admin edits | the last write wins | a version column, `If-Match`, 412 |
-| Other services verifying tokens | one service | asymmetric keys and a JWKS endpoint |
-| An audit log of status changes | not in the brief | `changed_by` and `changed_at`, or an events table |
-| Drivers as an entity | the brief gives a name only, with no identifier to tell two drivers of the same name apart, and no story touches drivers | a `drivers` table (identity, self-employed status, documents) referenced by `driver_id`, the API still answering `driver_name` through a join; if drivers get an app, they become users with a `driver` role and its permissions |
-| SSO for ops staff | two demo accounts | OIDC with OTOQI's identity provider |
+Every decision, with the alternative it beat and its cost, is in the
+[design's §13](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md#13-decisions-explained), and
+what was left out on purpose in [§15](docs/superpowers/specs/2026-12-14-mini-otoqi-design.md#15-out-of-scope).
 
 ## How AI was used
 
