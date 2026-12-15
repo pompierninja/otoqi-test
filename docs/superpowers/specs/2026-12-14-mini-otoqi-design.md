@@ -86,8 +86,8 @@ These hold for every block and are what a review checks first.
   `AccountControls`.
 - Components render. Logic that is not React (formatting, sorting, mapping an error to a message) is
   a pure function in the feature's `helpers/`, one per file, unit-tested.
-- Client state stays local (`useState`); shared, it is a store read with `useSyncExternalStore`, as
-  the session is, or the URL, as the list's filters and sort are. No global state library.
+- Client state stays local (`useState`); shared, it lives in the URL, as the list's filters and sort
+  do, or in the session's Zustand store (D18), the one state code outside React reads too.
 
 **Comments**: none by default; a one-line `/** … */` above a helper whose contract its name does
 not tell, saying what it does and why; one line for a non-obvious why elsewhere.
@@ -131,7 +131,7 @@ Prettier, `tsc --noEmit`; all in CI.
 | Runtime | Node 24 LTS (`.nvmrc`), TypeScript strict, npm |
 | API | NestJS 12 (ES modules, Express 5), `@nestjs/config`, `class-validator`, `@nestjs/jwt`, `@nestjs/throttler`, `@nestjs/swagger`, `helmet`, `cookie-parser`, `argon2` |
 | Data | PostgreSQL 17, Prisma (schema, migrations, client) |
-| Web | React 19 + Vite SPA, TanStack Query, CSS Modules on OTOQI's colour tokens, Fontsource (DM Sans), Phosphor icons, React Aria Components (the filters' combobox) |
+| Web | React 19 + Vite SPA, TanStack Query, Zustand (the session), CSS Modules on OTOQI's colour tokens, Fontsource (DM Sans), Phosphor icons, React Aria Components (the filters' combobox) |
 | Tests | Vitest everywhere. API: supertest, Testcontainers. Web: Testing Library, MSW. Flows: Playwright (Chromium) on the compose stack |
 | Local | Docker Compose: Postgres, release job, API, web |
 | Deploy | Cloud Run service + Cloud Run job, Cloud SQL, Secret Manager, Artifact Registry, Terraform; Netlify |
@@ -629,7 +629,7 @@ web/
     │   │   ├── auth.copy.ts
     │   │   ├── api/authApi.ts
     │   │   ├── session/
-    │   │   │   ├── sessionStore.ts         token, role, permissions, why there is none; useSession()
+    │   │   │   ├── sessionStore.ts         Zustand: token, role, permissions, why there is none
     │   │   │   ├── refreshSession.ts       single flight inside navigator.locks
     │   │   │   └── authorizedFetch.ts      bearer, one refresh-and-retry on 401
     │   │   ├── hooks/
@@ -677,8 +677,9 @@ web/
 
 ### 6.3 Session and routes
 
-- The access token, the role and the permissions live in a module-level store read with
-  `useSyncExternalStore`; never in `localStorage` or `sessionStorage`; the JWT is never decoded.
+- The access token, the role and the permissions live in memory, in a Zustand store (D18) that
+  components read through `useSession()` and the HTTP layer through `getSession()`; never in
+  `localStorage` or `sessionStorage`; the JWT is never decoded.
 - Routes (React Router in data mode, D17), their paths in `AppPath`:
 
   | Path | Page | Without a session | With one |
@@ -755,7 +756,7 @@ web/
   and invalidated by a status change. The at-risk count links to `/transports?status=atRisk`,
   written by `listViewSearch`. A feature brings its own figures (`Summary`) to its tile, so a new
   feature is one entry in `FEATURES`: its link in the top bar and its tile.
-- No state library: the URL holds the list's view, the store the session.
+- The URL holds the list's view, the Zustand store the session; nothing else is global.
 
 **Conveniences**
 
@@ -1211,7 +1212,7 @@ row, and a sort on a column without an index reads every matching row (§15).
 **D13. React SPA with Vite, feature folders, TanStack Query, CSS Modules.** Two screens; server state
 is the only hard state, and TanStack Query handles its caching, races and refetches. Beat: Next.js (a
 server for a static app), a router for two screens (until a dashboard and shareable links called for
-one, D17), Redux or Zustand, Tailwind, a UI kit.
+one, D17), Redux, Tailwind, a UI kit. The session's store is D18.
 
 **D14. Tests on what runs.** Testcontainers Postgres and HTTP for the API, MSW at the network
 boundary for the web app, Playwright for the flows. Beat: a mocked ORM or execution context (tests
@@ -1246,6 +1247,18 @@ followed only when it resolves to a page of our origin (§6.3): a crafted link n
 another site after sign-in. Cost: 32 kB gzipped of JavaScript; the fallback to `index.html` every
 host must serve (Netlify's redirect, Vite's preview); and the list's parameters become a public
 format, since renaming one breaks the links already shared.
+
+**D18. The session in a Zustand store.** The session is the one client state read outside React:
+`authorizedFetch` and `refreshSession` read and write it, while the route guards, the login page and
+the table subscribe to it. Zustand is that pattern, a store outside React with a hook, a few hundred
+bytes gzipped, which a React developer reads at a glance. It replaces a hand-written store on `useSyncExternalStore`, the API
+Zustand itself is built on: the same behaviour, with no subscription plumbing to write or explain.
+The store holds state only; `setSession`, `clearSession` and `endSession` are plain functions that
+call `setState`, so the HTTP layer and the components keep one small API (`getSession()`,
+`useSession()`, `useSignOutReason()`). Beat: a React Context (code outside React cannot read it, so
+the token would need a second copy); Redux Toolkit (a framework for one value); TanStack Query (its
+retries and refetches could replay a refresh secret). Cost: one dependency where the platform
+already had the primitive, the one exception to §1's anti-goal, taken for readability.
 
 ## 14. Edge cases
 

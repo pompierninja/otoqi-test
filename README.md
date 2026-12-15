@@ -299,7 +299,7 @@ every migration is plain SQL reviewed before it is committed.
 | API | NestJS 12, ES modules, Express 5 | modules, guards and pipes give auth, permissions and validation clear homes |
 | Data | PostgreSQL 17, Prisma 7 | one readable schema for tables, enums and types; reviewed SQL migrations |
 | Auth | JWT HS256, argon2id, rotating refresh cookie | revocable sessions without new infrastructure |
-| Web | React 19, Vite 8, React Router, TanStack Query, CSS Modules on OTOQI's colour tokens, DM Sans, Phosphor icons, React Aria Components | an address for every page and view; server state is the only hard state; an accessible combobox for the filters |
+| Web | React 19, Vite 8, React Router, TanStack Query, Zustand, CSS Modules on OTOQI's colour tokens, DM Sans, Phosphor icons, React Aria Components | an address for every page and view; server state is the only hard state; the session in one small store; an accessible combobox for the filters |
 | Tests | Vitest, supertest, Testcontainers, MSW, Playwright | the real app against a real Postgres, the real UI in a real browser |
 | Infra | Cloud Run, Cloud SQL, Secret Manager, Artifact Registry, Terraform, Netlify | scale to zero, migrations before traffic, infrastructure reviewable and destroyable |
 | CI/CD | GitHub Actions, Workload Identity Federation | checks on every pull request, deploys with no long-lived key |
