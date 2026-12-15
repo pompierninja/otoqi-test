@@ -1,7 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { HttpResponse, http as mockHttp } from 'msw';
+import type { Location } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { AppPath } from '../../../app/app.constants';
 import { API_BASE, HttpStatus } from '../../../shared/api/api.constants';
 import {
   CURSOR_PARAM,
@@ -16,6 +18,7 @@ import { server } from '../../../test/server';
 import { ADMIN_SESSION, VIEWER_SESSION } from '../../../test/sessions';
 import { countryName } from '../helpers/countryName';
 import { formatScheduledAt } from '../helpers/formatScheduledAt';
+import { toSearchParams } from '../helpers/toSearchParams';
 import { ARIA_SORT, DEFAULT_SORT, TRANSPORTS_PATH } from '../transports.constants';
 import {
   COLUMN_LABEL,
@@ -38,6 +41,14 @@ const FIRST_PAGE_QUERY = {
   order: DEFAULT_SORT.order,
   limit: String(PAGE_SIZE),
 };
+const SHARED_QUERY = {
+  status: TransportStatus.AtRisk,
+  country: Country.ES,
+  sort: 'driver_name',
+  order: SortOrder.Descending,
+} satisfies Partial<TransportQuery>;
+const SHARED_URL = `${AppPath.Transports}?${toSearchParams(SHARED_QUERY)}`;
+const INVALID_URL = `${AppPath.Transports}?status=atrisk&sort=password`;
 
 const TRANSPORTS: Transport[] = [
   {
@@ -136,6 +147,10 @@ function range(first: number, last: number): string {
   return PAGINATION_COPY.range(first, last, MANY_TRANSPORTS.length);
 }
 
+function paramsOf({ search }: Location): Record<string, string> {
+  return Object.fromEntries(new URLSearchParams(search));
+}
+
 function filterNamed(name: string): HTMLElement {
   return screen.getByRole('combobox', { name });
 }
@@ -217,6 +232,81 @@ describe('TransportsPage', () => {
         FIRST_PAGE_QUERY,
       ]),
     );
+  });
+
+  it('reads its filters and sort from the URL and sends them to the API', async () => {
+    const sentQueries = serveTransports(TRANSPORTS);
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION, url: SHARED_URL });
+
+    expect(await screen.findByRole('heading', { name: titleWithTotal(1) })).toBeVisible();
+    expect(filterNamed(TRANSPORTS_COPY.statusFilter)).toHaveValue(
+      STATUS_LABEL[TransportStatus.AtRisk],
+    );
+    expect(filterNamed(TRANSPORTS_COPY.countryFilter)).toHaveValue(countryName(Country.ES));
+    expect(screen.getByRole('columnheader', { name: COLUMN_LABEL.driver_name })).toHaveAttribute(
+      'aria-sort',
+      ARIA_SORT[SortOrder.Descending],
+    );
+    expect(sentQueries).toEqual([{ ...FIRST_PAGE_QUERY, ...SHARED_QUERY }]);
+  });
+
+  it('writes each filter and sort in the URL, and leaves the defaults out', async () => {
+    serveTransports(TRANSPORTS);
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(<TransportsPage />, {
+      session: VIEWER_SESSION,
+      url: AppPath.Transports,
+    });
+    await screen.findByRole('rowheader', { name: FIRST.id });
+
+    await chooseFilter(user, TRANSPORTS_COPY.statusFilter, STATUS_LABEL[TransportStatus.AtRisk]);
+    expect(paramsOf(router.state.location)).toEqual({ status: TransportStatus.AtRisk });
+
+    await user.click(screen.getByRole('button', { name: COLUMN_LABEL.driver_name }));
+    expect(paramsOf(router.state.location)).toEqual({
+      status: TransportStatus.AtRisk,
+      sort: 'driver_name',
+    });
+
+    await user.click(screen.getByRole('button', { name: TRANSPORTS_COPY.reset }));
+    expect(paramsOf(router.state.location)).toEqual({ sort: 'driver_name' });
+
+    await user.click(screen.getByRole('button', { name: COLUMN_LABEL.scheduled_at }));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('goes back to the view before, at its first page', async () => {
+    const sentQueries = serveTransports(MANY_TRANSPORTS);
+    const user = userEvent.setup();
+    const { router } = renderWithProviders(<TransportsPage />, {
+      session: VIEWER_SESSION,
+      url: AppPath.Transports,
+    });
+    const next = await screen.findByRole('button', { name: PAGINATION_COPY.next });
+    await user.click(screen.getByRole('button', { name: COLUMN_LABEL.driver_name }));
+    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
+    await user.click(next);
+    await screen.findByText(range(PAGE_SIZE + 1, 2 * PAGE_SIZE));
+
+    await act(() => router.navigate(-1));
+
+    expect(await screen.findByText(range(1, PAGE_SIZE))).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: COLUMN_LABEL.scheduled_at })).toHaveAttribute(
+      'aria-sort',
+      ARIA_SORT[DEFAULT_SORT.order],
+    );
+    expect(sentQueries).not.toContainEqual({
+      ...FIRST_PAGE_QUERY,
+      [CURSOR_PARAM]: String(PAGE_SIZE),
+    });
+  });
+
+  it('reads a value the API would refuse as its default, never as an error', async () => {
+    const sentQueries = serveTransports(TRANSPORTS);
+    renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION, url: INVALID_URL });
+
+    expect(await screen.findByRole('rowheader', { name: FIRST.id })).toBeVisible();
+    expect(sentQueries).toEqual([FIRST_PAGE_QUERY]);
   });
 
   it('lists every country with "All" first, and narrows the list as the user types', async () => {

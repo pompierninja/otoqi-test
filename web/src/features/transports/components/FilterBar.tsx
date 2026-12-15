@@ -7,15 +7,13 @@ import { ButtonVariant } from '../../../shared/ui/ui.constants';
 import { countryName } from '../helpers/countryName';
 import { findOption } from '../helpers/findOption';
 import { isFiltered } from '../helpers/isFiltered';
-import { TRANSPORT_STATUSES } from '../transports.constants';
+import { COUNTRIES, TRANSPORT_STATUSES } from '../transports.constants';
 import { STATUS_LABEL, TRANSPORTS_COPY } from '../transports.copy';
-import { Country } from '../types/country';
 import type { FilterBarProps } from '../types/filterBarProps';
 import { CountryFlag } from './CountryFlag';
 import styles from './FilterBar.module.css';
 import { StatusBadge } from './StatusBadge';
 
-const COUNTRIES = Object.values(Country);
 // "All" is no status and no country: choosing it leaves the filter undefined.
 const ALL = 'all';
 

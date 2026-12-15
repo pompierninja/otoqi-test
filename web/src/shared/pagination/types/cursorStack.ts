@@ -4,5 +4,4 @@ export interface CursorStack {
   pageIndex: number;
   goToNext: (cursor: string) => void;
   goToPrevious: () => void;
-  goToFirst: () => void;
 }

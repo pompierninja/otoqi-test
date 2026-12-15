@@ -1,5 +1,7 @@
 import type { AriaAttributes } from 'react';
+import { Country } from './types/country';
 import type { Sort } from './types/sort';
+import type { SortKey } from './types/sortKey';
 import { SortOrder } from './types/sortOrder';
 import { Tone } from './types/tone';
 import { TransportStatus } from './types/transportStatus';
@@ -16,12 +18,27 @@ export const TRANSPORTS_PATH = '/transports';
 // The API's own default, so the first page is the one it would serve unasked.
 export const DEFAULT_SORT: Sort = { key: 'scheduled_at', order: SortOrder.Ascending };
 
+export const SORT_KEYS: readonly SortKey[] = [
+  'id',
+  'vehicle_plate',
+  'from_location',
+  'to_location',
+  'driver_name',
+  'status',
+  'scheduled_at',
+  'country',
+];
+
+export const SORT_ORDERS = Object.values(SortOrder);
+
 export const ARIA_SORT: Record<SortOrder, AriaAttributes['aria-sort']> = {
   [SortOrder.Ascending]: 'ascending',
   [SortOrder.Descending]: 'descending',
 };
 
 export const TRANSPORT_STATUSES = Object.values(TransportStatus);
+
+export const COUNTRIES = Object.values(Country);
 
 export const STATUS_TONE: Record<TransportStatus, Tone> = {
   [TransportStatus.Start]: Tone.Neutral,

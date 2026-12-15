@@ -1,0 +1,16 @@
+import { useSearchParams } from 'react-router';
+import { listViewSearch } from '../helpers/listViewSearch';
+import { parseListView } from '../helpers/parseListView';
+import type { Sort } from '../types/sort';
+import type { TransportFilters } from '../types/transportFilters';
+
+export function useTransportsSearch() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = parseListView(searchParams);
+  return {
+    ...view,
+    setFilters: (filters: TransportFilters) =>
+      setSearchParams(listViewSearch({ ...view, filters })),
+    setSort: (sort: Sort) => setSearchParams(listViewSearch({ ...view, sort })),
+  };
+}

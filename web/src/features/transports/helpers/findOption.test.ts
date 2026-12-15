@@ -13,4 +13,8 @@ describe('findOption', () => {
   it('finds none for a value no option has', () => {
     expect(findOption(OPTIONS, NO_OPTION)).toBeUndefined();
   });
+
+  it('finds none for a missing value', () => {
+    expect(findOption(OPTIONS, undefined)).toBeUndefined();
+  });
 });
