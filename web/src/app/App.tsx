@@ -7,9 +7,10 @@ export function App() {
 
   // Not a query: a retry or refetch could replay a rotated refresh secret, which ends the session.
   useEffect(() => {
-    const finishRestoring = () => setRestoring(false);
-    // A refused refresh has already emptied the store: the login page is the answer.
-    refreshSession().then(finishRestoring, finishRestoring);
+    refreshSession()
+      // A refused refresh has already emptied the store: the login page is the answer.
+      .catch(() => undefined)
+      .finally(() => setRestoring(false));
   }, []);
 
   if (restoring) {
