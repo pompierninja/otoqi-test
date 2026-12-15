@@ -35,12 +35,8 @@ export function useSession(): Session | null {
   return useSyncExternalStore(subscribe, getSession);
 }
 
-export function useSessionEnded(): boolean {
-  return useSyncExternalStore(subscribe, () => signOutReason === SignOutReason.SessionEnded);
-}
-
-export function useLoggedOut(): boolean {
-  return useSyncExternalStore(subscribe, () => signOutReason === SignOutReason.LoggedOut);
+export function useSignOutReason(): SignOutReason {
+  return useSyncExternalStore(subscribe, () => signOutReason);
 }
 
 function subscribe(listener: () => void): () => void {
