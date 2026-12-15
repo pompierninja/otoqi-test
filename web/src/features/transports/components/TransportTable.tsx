@@ -6,7 +6,7 @@ import { useCan } from '../../auth/hooks/useCan';
 import { Permission } from '../../auth/types/permission';
 import { countryName } from '../helpers/countryName';
 import { formatScheduledAt } from '../helpers/formatScheduledAt';
-import { ARIA_SORT } from '../transports.constants';
+import { ARIA_SORT, SORT_KEYS } from '../transports.constants';
 import { COLUMN_LABEL } from '../transports.copy';
 import type { SortKey } from '../types/sortKey';
 import { SortOrder } from '../types/sortOrder';
@@ -15,18 +15,6 @@ import { CountryFlag } from './CountryFlag';
 import { StatusBadge } from './StatusBadge';
 import { StatusSelect } from './StatusSelect';
 import styles from './TransportTable.module.css';
-
-// The brief's columns, in its order.
-const COLUMNS: readonly SortKey[] = [
-  'id',
-  'vehicle_plate',
-  'from_location',
-  'to_location',
-  'driver_name',
-  'status',
-  'scheduled_at',
-  'country',
-];
 
 // About a screenful: enough to fill the card before the data arrives.
 const SKELETON_ROW_COUNT = 10;
@@ -50,7 +38,7 @@ export function TransportTable({ transports, stale, sort, onSortChange }: Transp
       <table className={styles.table} aria-busy={transports === undefined || stale}>
         <thead>
           <tr>
-            {COLUMNS.map((key) => {
+            {SORT_KEYS.map((key) => {
               const isSorted = key === sort.key;
               const SortIcon = isSorted ? SORT_ICON[sort.order] : CaretUpDownIcon;
               return (
@@ -69,7 +57,7 @@ export function TransportTable({ transports, stale, sort, onSortChange }: Transp
           </tr>
         </thead>
         {transports === undefined ? (
-          <SkeletonRows rows={SKELETON_ROW_COUNT} columns={COLUMNS.length} />
+          <SkeletonRows rows={SKELETON_ROW_COUNT} columns={SORT_KEYS.length} />
         ) : (
           <tbody className={styles.rows} data-stale={stale || undefined}>
             {transports.map((transport) => {

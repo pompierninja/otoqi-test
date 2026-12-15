@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { Pagination } from '../../../shared/pagination/components/Pagination';
 import { useCursorStack } from '../../../shared/pagination/hooks/useCursorStack';
 import { PAGE_SIZE } from '../../../shared/pagination/pagination.constants';
@@ -10,19 +10,18 @@ import { UI_COPY } from '../../../shared/ui/ui.copy';
 import { VisuallyHidden } from '../../../shared/ui/VisuallyHidden';
 import { isFiltered } from '../helpers/isFiltered';
 import { useTransports } from '../hooks/useTransports';
-import { DEFAULT_SORT, REFETCH_INTERVAL_SECONDS } from '../transports.constants';
+import { useTransportsSearch } from '../hooks/useTransportsSearch';
+import { REFETCH_INTERVAL_SECONDS } from '../transports.constants';
 import { TRANSPORTS_COPY } from '../transports.copy';
-import type { Sort } from '../types/sort';
-import type { TransportFilters } from '../types/transportFilters';
 import { FilterBar } from './FilterBar';
 import { TransportsEmptyState } from './TransportsEmptyState';
 import styles from './TransportsPage.module.css';
 import { TransportTable } from './TransportTable';
 
 export function TransportsPage() {
-  const [filters, setFilters] = useState<TransportFilters>({});
-  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
-  const { cursor, pageIndex, goToNext, goToPrevious, goToFirst } = useCursorStack();
+  const { filters, sort, setFilters, setSort } = useTransportsSearch();
+  const { search } = useLocation();
+  const { cursor, pageIndex, goToNext, goToPrevious } = useCursorStack(search);
   const {
     data: page,
     isPending,
@@ -40,18 +39,8 @@ export function TransportsPage() {
   const rowCount = page?.items.length;
   const showsTable = isPending || (rowCount !== undefined && rowCount > 0);
 
-  function handleFiltersChange(next: TransportFilters): void {
-    setFilters(next);
-    goToFirst();
-  }
-
   function handleResetFilters(): void {
-    handleFiltersChange({});
-  }
-
-  function handleSortChange(next: Sort): void {
-    setSort(next);
-    goToFirst();
+    setFilters({});
   }
 
   function handleRetry(): void {
@@ -71,7 +60,7 @@ export function TransportsPage() {
             {TRANSPORTS_COPY.description(REFETCH_INTERVAL_SECONDS)}
           </p>
         </div>
-        <FilterBar filters={filters} onChange={handleFiltersChange} />
+        <FilterBar filters={filters} onChange={setFilters} />
       </header>
       {isError && (
         <Alert
@@ -110,7 +99,7 @@ export function TransportsPage() {
             transports={page?.items}
             stale={isPlaceholderData}
             sort={sort}
-            onSortChange={handleSortChange}
+            onSortChange={setSort}
           />
           {/* Held from the first load, so the pages arriving move nothing. */}
           <div className={styles.footer}>
