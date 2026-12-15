@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { server } from '../../test/server';
 import { API_BASE, CONTENT_TYPE_HEADER, HttpStatus, JSON_MEDIA_TYPE } from './api.constants';
 import { ApiError } from './apiError';
-import { http, httpResponse } from './http';
+import { http } from './http';
 
 const PATH = '/resource';
 const RESOURCE_URL = `${API_BASE}${PATH}`;
@@ -17,7 +17,7 @@ describe('http', () => {
   it('returns the parsed body', async () => {
     server.use(mockHttp.get(RESOURCE_URL, () => HttpResponse.json(RESOURCE)));
 
-    await expect(http(PATH)).resolves.toEqual(RESOURCE);
+    await expect(http(PATH)).resolves.toMatchObject({ body: RESOURCE });
   });
 
   it('sends a JSON body with its content type', async () => {
@@ -30,10 +30,9 @@ describe('http', () => {
       ),
     );
 
-    await expect(http(PATH, { method: 'POST', body: JSON.stringify(RESOURCE) })).resolves.toEqual({
-      contentType: JSON_MEDIA_TYPE,
-      body: RESOURCE,
-    });
+    const { body } = await http(PATH, { method: 'POST', body: JSON.stringify(RESOURCE) });
+
+    expect(body).toEqual({ contentType: JSON_MEDIA_TYPE, body: RESOURCE });
   });
 
   it("returns the response's headers with its body", async () => {
@@ -43,7 +42,7 @@ describe('http', () => {
       ),
     );
 
-    const { body, headers } = await httpResponse(PATH);
+    const { body, headers } = await http(PATH);
 
     expect(body).toEqual(RESOURCE);
     expect(headers.get(COUNT_HEADER)).toBe(COUNT);
@@ -54,7 +53,9 @@ describe('http', () => {
       mockHttp.post(RESOURCE_URL, () => new HttpResponse(null, { status: HttpStatus.NoContent })),
     );
 
-    await expect(http(PATH, { method: 'POST' })).resolves.toBeUndefined();
+    const { body } = await http(PATH, { method: 'POST' });
+
+    expect(body).toBeUndefined();
   });
 
   it("throws an ApiError with the status and the server's message", async () => {

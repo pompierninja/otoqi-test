@@ -8,7 +8,7 @@ import { AUTHORIZATION_HEADER, AuthPath, BEARER_SCHEME } from '../auth.constants
 import { Permission } from '../types/permission';
 import { Role } from '../types/role';
 import type { Session } from '../types/session';
-import { authorizedFetch, authorizedResponse } from './authorizedFetch';
+import { authorizedFetch } from './authorizedFetch';
 import { getSession, setSession } from './sessionStore';
 
 const PATH = '/resource';
@@ -46,7 +46,7 @@ describe('authorizedFetch', () => {
     const refresh = vi.fn(() => HttpResponse.json(FRESH_SESSION));
     server.use(mockHttp.get(RESOURCE_URL, resource), mockHttp.post(REFRESH_URL, refresh));
 
-    await expect(authorizedFetch(PATH)).resolves.toEqual(RESOURCE);
+    await expect(authorizedFetch(PATH)).resolves.toMatchObject({ body: RESOURCE });
 
     expect(refresh).toHaveBeenCalledOnce();
     expect(resource).toHaveBeenCalledTimes(2);
@@ -60,7 +60,7 @@ describe('authorizedFetch', () => {
       mockHttp.post(REFRESH_URL, () => HttpResponse.json(FRESH_SESSION)),
     );
 
-    const { body, headers } = await authorizedResponse(PATH);
+    const { body, headers } = await authorizedFetch(PATH);
 
     expect(body).toEqual(RESOURCE);
     expect(headers.get(COUNT_HEADER)).toBe(COUNT);
@@ -74,10 +74,9 @@ describe('authorizedFetch', () => {
       mockHttp.post(REFRESH_URL, refresh),
     );
 
-    await expect(Promise.all([authorizedFetch(PATH), authorizedFetch(PATH)])).resolves.toEqual([
-      RESOURCE,
-      RESOURCE,
-    ]);
+    await expect(
+      Promise.all([authorizedFetch(PATH), authorizedFetch(PATH)]),
+    ).resolves.toMatchObject([{ body: RESOURCE }, { body: RESOURCE }]);
 
     expect(refresh).toHaveBeenCalledOnce();
   });
