@@ -1,18 +1,25 @@
-import { screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { HttpResponse, http as mockHttp } from 'msw';
+import type { Location } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthPath } from '../features/auth/auth.constants';
 import { AUTH_ERRORS, LOGIN_COPY, LOGOUT_COPY, ROLE_LABEL } from '../features/auth/auth.copy';
 import { Role } from '../features/auth/types/role';
 import { TRANSPORTS_PATH } from '../features/transports/transports.constants';
+import { TRANSPORTS_COPY } from '../features/transports/transports.copy';
+import { Country } from '../features/transports/types/country';
+import type { TransportFilters } from '../features/transports/types/transportFilters';
 import { API_BASE, HttpStatus } from '../shared/api/api.constants';
 import { TOTAL_COUNT_HEADER } from '../shared/pagination/pagination.constants';
+import { UI_COPY } from '../shared/ui/ui.copy';
 import { emptyResponse } from '../test/emptyResponse';
 import { renderWithProviders } from '../test/renderWithProviders';
 import { server } from '../test/server';
 import { ADMIN_SESSION } from '../test/sessions';
-import { App } from './App';
+import { AppPath, NEXT_PARAM } from './app.constants';
+import { HOME_COPY } from './app.copy';
+import { appRoutes } from './routes';
 
 const LOGIN_URL = `${API_BASE}${AuthPath.Login}`;
 const REFRESH_URL = `${API_BASE}${AuthPath.Refresh}`;
@@ -20,16 +27,42 @@ const LOGOUT_URL = `${API_BASE}${AuthPath.Logout}`;
 const TRANSPORTS_URL = `${API_BASE}${TRANSPORTS_PATH}`;
 const CREDENTIALS = { email: 'admin@otoqi.com', password: 'Admin2024!' };
 const PREVIOUS_USER_QUERY_KEY = ['previous-user-data'];
+const ROOT = '/';
+const UNKNOWN_PATH = '/nowhere';
+const OFF_SITE = '//evil.com';
+const DEEP_LINK = `${AppPath.Transports}?${new URLSearchParams({ country: Country.FR } satisfies TransportFilters)}`;
 
 // As main.tsx renders it: StrictMode runs the boot effect twice.
-function renderApp() {
-  return renderWithProviders(<App />, { reactStrictMode: true });
+function renderApp(url: string = ROOT) {
+  return renderWithProviders(appRoutes, { url, reactStrictMode: true });
 }
 
 function restoreAdminSession() {
   const refresh = vi.fn(() => HttpResponse.json(ADMIN_SESSION));
   server.use(mockHttp.post(REFRESH_URL, refresh));
   return refresh;
+}
+
+function refuseRestore(): void {
+  server.use(mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)));
+}
+
+function acceptLogin(): void {
+  server.use(mockHttp.post(LOGIN_URL, () => HttpResponse.json(ADMIN_SESSION)));
+}
+
+async function signIn(user: UserEvent): Promise<void> {
+  await user.type(await screen.findByLabelText(LOGIN_COPY.email), CREDENTIALS.email);
+  await user.type(screen.getByLabelText(LOGIN_COPY.password), CREDENTIALS.password);
+  await user.click(screen.getByRole('button', { name: LOGIN_COPY.submit }));
+}
+
+function urlOf({ pathname, search }: Location): string {
+  return `${pathname}${search}`;
+}
+
+function loginUrl(next: string): string {
+  return `${AppPath.Login}?${new URLSearchParams({ [NEXT_PARAM]: next })}`;
 }
 
 describe('App', () => {
@@ -49,8 +82,8 @@ describe('App', () => {
       answerLogin = resolve;
     });
     const sentCredentials: unknown[] = [];
+    refuseRestore();
     server.use(
-      mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)),
       mockHttp.post(LOGIN_URL, async ({ request }) => {
         sentCredentials.push(await request.json());
         await loginAnswered;
@@ -58,11 +91,9 @@ describe('App', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp();
+    const { router } = renderApp();
 
-    await user.type(await screen.findByLabelText(LOGIN_COPY.email), CREDENTIALS.email);
-    await user.type(screen.getByLabelText(LOGIN_COPY.password), CREDENTIALS.password);
-    await user.click(screen.getByRole('button', { name: LOGIN_COPY.submit }));
+    await signIn(user);
 
     // It waits with the focus on it, and a second press sends nothing.
     const submitting = screen.getByRole('button', { name: LOGIN_COPY.submitting });
@@ -73,72 +104,138 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
     expect(screen.getByText(ROLE_LABEL[Role.Admin])).toBeInTheDocument();
     expect(sentCredentials).toEqual([CREDENTIALS]);
+    expect(router.state.location.pathname).toBe(AppPath.Home);
+  });
+
+  it('sends a link opened signed out to the login page, then back to it once signed in', async () => {
+    refuseRestore();
+    acceptLogin();
+    const user = userEvent.setup();
+    const { router } = renderApp(DEEP_LINK);
+
+    expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+    expect(urlOf(router.state.location)).toBe(loginUrl(DEEP_LINK));
+
+    await signIn(user);
+
+    await waitFor(() => expect(urlOf(router.state.location)).toBe(DEEP_LINK));
+    expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+  });
+
+  it('goes home after sign-in when the page to return to is off the site', async () => {
+    refuseRestore();
+    acceptLogin();
+    const user = userEvent.setup();
+    const { router } = renderApp(loginUrl(OFF_SITE));
+
+    await signIn(user);
+
+    await waitFor(() => expect(urlOf(router.state.location)).toBe(AppPath.Home));
+  });
+
+  it('sends a signed-in user who opens the login page home', async () => {
+    restoreAdminSession();
+    const { router } = renderApp(AppPath.Login);
+
+    expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+    expect(urlOf(router.state.location)).toBe(AppPath.Home);
+    expect(screen.queryByRole('button', { name: LOGIN_COPY.submit })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the root', ROOT],
+    ['an unknown path', UNKNOWN_PATH],
+  ])('sends %s home', async (_case, url) => {
+    restoreAdminSession();
+    const { router } = renderApp(url);
+
+    expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+    expect(urlOf(router.state.location)).toBe(AppPath.Home);
+  });
+
+  it('marks the page on screen in the navigation, and titles the tab after it', async () => {
+    restoreAdminSession();
+    const user = userEvent.setup();
+    const { router } = renderApp(AppPath.Transports);
+    const transports = await screen.findByRole('link', { name: TRANSPORTS_COPY.title });
+    const home = screen.getByRole('link', { name: HOME_COPY.screen });
+
+    expect(transports).toHaveAttribute('aria-current', 'page');
+    expect(home).not.toHaveAttribute('aria-current');
+    await waitFor(() => expect(document.title).toBe(UI_COPY.documentTitle(TRANSPORTS_COPY.title)));
+
+    await user.click(home);
+
+    expect(urlOf(router.state.location)).toBe(AppPath.Home);
+    expect(home).toHaveAttribute('aria-current', 'page');
+    expect(transports).not.toHaveAttribute('aria-current');
+    await waitFor(() => expect(document.title).toBe(UI_COPY.documentTitle(HOME_COPY.screen)));
   });
 
   it("clears the previous user's cached data at login", async () => {
-    server.use(
-      mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)),
-      mockHttp.post(LOGIN_URL, () => HttpResponse.json(ADMIN_SESSION)),
-    );
+    refuseRestore();
+    acceptLogin();
     const user = userEvent.setup();
     const { queryClient } = renderApp();
     queryClient.setQueryData(PREVIOUS_USER_QUERY_KEY, CREDENTIALS.email);
 
-    await user.type(await screen.findByLabelText(LOGIN_COPY.email), CREDENTIALS.email);
-    await user.type(screen.getByLabelText(LOGIN_COPY.password), CREDENTIALS.password);
-    await user.click(screen.getByRole('button', { name: LOGIN_COPY.submit }));
+    await signIn(user);
 
     expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
     expect(queryClient.getQueryData(PREVIOUS_USER_QUERY_KEY)).toBeUndefined();
   });
 
-  it('restores the session at boot without showing the login page', async () => {
+  it('restores the session at boot without showing the login page, on the page opened', async () => {
     const refresh = restoreAdminSession();
-    renderApp();
+    const { router } = renderApp(DEEP_LINK);
 
     expect(screen.queryByRole('button', { name: LOGIN_COPY.submit })).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: LOGIN_COPY.submit })).not.toBeInTheDocument();
+    expect(urlOf(router.state.location)).toBe(DEEP_LINK);
     expect(refresh).toHaveBeenCalledOnce();
   });
 
   it('shows the login page at boot when the refresh is refused', async () => {
-    server.use(mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)));
+    refuseRestore();
     renderApp();
 
     expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
   });
 
   it('shows no notice on a first visit', async () => {
-    server.use(mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)));
+    refuseRestore();
     renderApp();
 
     expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
     expect(screen.queryByText(LOGIN_COPY.sessionEnded)).not.toBeInTheDocument();
   });
 
-  it('tells a user whose session ended to sign in again', async () => {
+  it('tells a user whose session ended to sign in again, and keeps their page', async () => {
     // The boot restores a session; the API then refuses its token and its renewal.
     server.use(
       mockHttp.post(REFRESH_URL, () => HttpResponse.json(ADMIN_SESSION), { once: true }),
       mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.Unauthorized)),
       mockHttp.get(TRANSPORTS_URL, () => emptyResponse(HttpStatus.Unauthorized)),
     );
-    renderApp();
+    const { router } = renderApp(DEEP_LINK);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(LOGIN_COPY.sessionEnded);
     expect(screen.getByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+    expect(urlOf(router.state.location)).toBe(loginUrl(DEEP_LINK));
   });
 
-  it('returns to the login page after logout', async () => {
+  it('lands on the login page after logout, with no page to return to', async () => {
     restoreAdminSession();
     const logout = vi.fn(() => emptyResponse(HttpStatus.NoContent));
     server.use(mockHttp.post(LOGOUT_URL, logout));
     const user = userEvent.setup();
-    renderApp();
+    const { router } = renderApp(DEEP_LINK);
 
     await user.click(await screen.findByRole('button', { name: LOGOUT_COPY.logOut }));
 
     expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+    expect(urlOf(router.state.location)).toBe(AppPath.Login);
     expect(screen.queryByText(LOGIN_COPY.sessionEnded)).not.toBeInTheDocument();
     expect(logout).toHaveBeenCalledOnce();
   });

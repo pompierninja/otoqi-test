@@ -4,7 +4,9 @@ import './shared/styles/base.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './app/App';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { appRoutes } from './app/routes';
 import { shouldRetryQuery } from './shared/api/shouldRetryQuery';
 
 const ROOT_ELEMENT_ID = 'root';
@@ -16,11 +18,13 @@ if (rootElement === null) {
 
 // One client for the page's life, above both screens: login and logout clear its cache.
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: shouldRetryQuery } } });
+// Made once, outside React, as React Router asks of a data router.
+const router = createBrowserRouter(appRoutes);
 
 createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
 );
