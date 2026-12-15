@@ -82,11 +82,12 @@ These hold for every block and are what a review checks first.
 - A hook's result is destructured where it is used, and a mutation's `mutate` is renamed to the
   action it performs: `const { mutate: logIn, isPending, error } = useLogin()`, then `logIn(…)`.
 - Data a parent already holds, non-null, goes down as a prop rather than being read again through
-  `?.`: `App` passes the session's role to `AppShell` and `AccountControls`.
+  `?.`: `RequireSession` passes the session's role to `AppShell`, which passes it to
+  `AccountControls`.
 - Components render. Logic that is not React (formatting, sorting, mapping an error to a message) is
   a pure function in the feature's `helpers/`, one per file, unit-tested.
 - Client state stays local (`useState`); shared, it is a store read with `useSyncExternalStore`, as
-  the session is. No global state library.
+  the session is, or the URL, as the list's filters and sort are. No global state library.
 
 **Comments**: none by default; a one-line `/** … */` above a helper whose contract its name does
 not tell, saying what it does and why; one line for a non-obvious why elsewhere.
@@ -545,10 +546,11 @@ OTOQI's own identity, read from the CSS variables of otoqi.com and matched to it
 - **Type**: their Centra No2 is licensed and served from their CDN, so it is neither hot-linked nor
   copied; DM Sans, a free geometric sans close to it, is self-hosted through Fontsource. Titles
   follow their hero: a light weight in near-black, the key word bold in red ("Welcome back",
-  "Transports"). `tabular-nums` for ids, plates and dates.
-- **Layout**: a white top bar with the red text wordmark (no OTOQI logo file), the user's avatar
-  and role and an outline "Log out" pill on the right; generous white space; the table on white
-  with hairlines and pill badges; Phosphor outline icons; no ornament.
+  "Your overview", "Transports"). `tabular-nums` for ids, plates and dates.
+- **Layout**: a white top bar with the red text wordmark (no OTOQI logo file) and the navigation
+  (Home, Transports: the page on screen in red, underlined, so colour is not its only mark), the
+  user's avatar and role and an outline "Log out" pill on the right; generous white space; the
+  table on white with hairlines and pill badges; Phosphor outline icons; no ornament.
 - **Status badges** are coloured because the brief asks for them: toned text on a faint tint of the
   same tone, from their palette. `atRisk` red (`#a31912` on their pink `#facdcd`), `inGoing` blue
   (`#7a94f7`), `Finish` green (`#05944f` on `#e6f4ed`), `Start` grey. A tone too light for text is
@@ -576,6 +578,11 @@ Screens:
   icon), a full-width red pill button, the error under the form (`role="alert"`): 401 or 400 →
   "Invalid email or password."; 429 → "Too many attempts. Try again in a minute."; anything else →
   "Something went wrong. Please try again.". All copy in named constants.
+- **Home**: top bar; a light "Your overview" title with its bold red word; one tile per feature, on
+  the table's card (white, a hairline, `--card-radius`), as many a row as fit. The Transports tile
+  links to the list, shows the total in the title's light display size and the at-risk count
+  beside its badge, a row that links to the list filtered by it. While the counts load, a bar
+  holds each figure's place; when they fail, an `Alert` says so and both links stay.
 - **Transports**: top bar; title with the total (`X-Total-Count`); filter bar (status, country,
   reset); the table with the brief's columns: Transport ID, Vehicle plate, Departure, Destination
   (two columns, as in the brief's mock-up), Driver (after the driver's avatar), Status, Scheduled
@@ -592,9 +599,10 @@ component, native controls styled to the tokens; `build.assetsInlineLimit: 0`, s
 ### 6.2 Tree
 
 Dependencies point `app → features → shared`; transports reaches auth only through
-`authorizedFetch` and `useCan`. Every feature has the same folders: `api/`, `hooks/`,
-`components/`, `helpers/` and `types/`, with `<feature>.constants.ts` and `<feature>.copy.ts`; auth
-adds `session/`, the store and its plumbing. What any paged list of the API needs lives in
+`authorizedFetch` and `useCan`. The app is the composition root: it holds the routes, the pages'
+paths and the list of features, and passes a path down where a feature links into its own page.
+Every feature has the same folders: `api/`, `hooks/`, `components/`, `helpers/` and `types/`, with
+`<feature>.constants.ts` and `<feature>.copy.ts`; auth adds `session/`, the store and its plumbing. What any paged list of the API needs lives in
 `shared/pagination/`, laid out the same way, so a second list reuses it instead of copying it.
 
 ```
@@ -602,17 +610,26 @@ web/
 ├── e2e/                                    Playwright flows
 ├── vite.config.ts                          /api proxy to API_PROXY_TARGET (default localhost:3000)
 └── src/
-    ├── main.tsx                            the one QueryClient and its provider, above App
+    ├── main.tsx                            the one QueryClient, the browser router, their providers
     ├── app/
-    │   ├── App.tsx                         boot restore, then LoginPage or AppShell
-    │   └── AppShell.tsx                    top bar, TransportsPage
+    │   ├── app.constants.ts                AppPath (the pages' paths), NEXT_PARAM
+    │   ├── app.copy.ts                     the home page's and the navigation's copy
+    │   ├── routes.tsx                      the route table, read by main.tsx and the tests
+    │   ├── features.ts                     FEATURES: one entry per feature, its nav link and its tile
+    │   ├── App.tsx                         the root layout: the boot restore, then the routes
+    │   ├── RequireNoSession.tsx            the login page's layout: signed in, on to next or home
+    │   ├── RequireSession.tsx              the signed-in pages' layout: AppShell, or the login page
+    │   ├── AppShell.tsx                    top bar, navigation, the page in an Outlet
+    │   ├── HomePage.tsx                    the title, one tile per feature
+    │   ├── helpers/safeNextPath.ts         next, if it is a page of this app; else home
+    │   └── types/                          AppShellProps, Feature
     ├── features/
     │   ├── auth/
     │   │   ├── auth.constants.ts           REFRESH_LOCK_NAME, AuthPath, the bearer header
     │   │   ├── auth.copy.ts
     │   │   ├── api/authApi.ts
     │   │   ├── session/
-    │   │   │   ├── sessionStore.ts         token, role, permissions; useSession()
+    │   │   │   ├── sessionStore.ts         token, role, permissions, why there is none; useSession()
     │   │   │   ├── refreshSession.ts       single flight inside navigator.locks
     │   │   │   └── authorizedFetch.ts      bearer, one refresh-and-retry on 401
     │   │   ├── hooks/
@@ -620,29 +637,34 @@ web/
     │   │   │   ├── useLogout.ts            mutation; on 204, clears the session and the cache
     │   │   │   └── useCan.ts
     │   │   ├── helpers/loginErrorMessage.ts
-    │   │   ├── types/                      Role, Permission (contract mirrors), Session, Credentials
+    │   │   ├── types/                      Role, Permission (contract mirrors), Session, Credentials, SignOutReason
     │   │   └── components/                 LoginPage, AccountControls (the avatar, the role, Log out)
     │   └── transports/
-    │       ├── transports.constants.ts     APP_LOCALE, REFETCH_INTERVAL_MS, STATUS_TONE
+    │       ├── transports.constants.ts     APP_LOCALE, REFETCH_INTERVAL_MS, STATUS_TONE, DEFAULT_SORT, AT_RISK_FILTERS
     │       ├── transports.copy.ts
     │       ├── api/
-    │       │   ├── transportsApi.ts        list answers a Page<Transport>, through readPage
+    │       │   ├── transportsApi.ts        list answers a Page<Transport>, through readPage; count, its total
     │       │   └── transportKeys.ts        query-key factory
     │       ├── hooks/
     │       │   ├── useTransports.ts
+    │       │   ├── useTransportCounts.ts   the total and the at-risk count, two one-row queries
+    │       │   ├── useTransportsSearch.ts  the filters and the sort, in the URL
     │       │   └── useUpdateTransportStatus.ts
     │       ├── helpers/
     │       │   ├── formatScheduledAt.ts    its Intl instance built once
-    │       │   └── countryName.ts          its Intl instance built once
-    │       ├── types/                      Transport, TransportStatus, Country (contract mirrors), SortKey, Tone
-    │       └── components/                 TransportsPage, TransportsEmptyState, FilterBar, CountryFlag, TransportTable, StatusBadge, StatusSelect
+    │       │   ├── countryName.ts          its Intl instance built once
+    │       │   ├── parseListView.ts        the URL read back as filters and sort, each checked
+    │       │   ├── listViewSearch.ts       filters and sort as URL parameters, defaults left out
+    │       │   └── toSearchParams.ts       the defined values as parameters: the API call and the URL
+    │       ├── types/                      Transport, TransportStatus, Country (contract mirrors), SortKey, Tone, TransportListView
+    │       └── components/                 TransportsPage, TransportsEmptyState, FilterBar, CountryFlag, TransportTable, StatusBadge, StatusSelect, TransportsSummary
     ├── shared/
     │   ├── api/http.ts                     fetch, JSON, ApiError; knows nothing of auth
     │   ├── pagination/
-    │   │   ├── pagination.constants.ts     PAGE_SIZE, CURSOR_PARAM, the Link and X-Total-Count headers
+    │   │   ├── pagination.constants.ts     PAGE_SIZE, MIN_PAGE_SIZE, CURSOR_PARAM, the Link and X-Total-Count headers
     │   │   ├── pagination.copy.ts
     │   │   ├── helpers/                    readPage (a response as a Page<T>), nextCursor, totalCount, rangeLabel
-    │   │   ├── hooks/useCursorStack.ts     the pages visited, as a stack of cursors
+    │   │   ├── hooks/useCursorStack.ts     the pages visited in one view, as a stack of cursors
     │   │   ├── components/Pagination.tsx   the range, Previous and Next
     │   │   └── types/                      Page<T>, PageQuery, CursorStack, PaginationProps
     │   ├── helpers/initials.ts             an avatar's two letters
@@ -650,24 +672,46 @@ web/
     │   ├── ui/                             Button, Field, TextField, ComboBox, ComboBoxItem, Wordmark, Alert, Spinner, EmptyState, SkeletonRows, Avatar, CopyableText, VisuallyHidden
     │   ├── types/                          one per file: the shared components' props, ApiResponse, ErrorBody
     │   └── styles/                         tokens.css, base.css
-    └── test/                               Vitest setup, MSW server, renderWithProviders()
+    └── test/                               Vitest setup, MSW server, renderWithProviders() and its memory router
 ```
 
-### 6.3 Session
+### 6.3 Session and routes
 
 - The access token, the role and the permissions live in a module-level store read with
   `useSyncExternalStore`; never in `localStorage` or `sessionStorage`; the JWT is never decoded.
-- Boot: one refresh restores the session behind a neutral loading state, so a logged-in user never
-  sees the login page flash, and a first visit simply lands on login.
+- Routes (React Router in data mode, D17), their paths in `AppPath`:
+
+  | Path | Page | Without a session | With one |
+  |---|---|---|---|
+  | `/login` | `LoginPage` | shown | on to `next` if it is safe, else `/home` |
+  | `/home` | `HomePage` | `/login?next=…` | shown in `AppShell` |
+  | `/transports` | `TransportsPage` | `/login?next=…` | shown in `AppShell` |
+  | `/`, any other | | `/home` | `/home` |
+
+  Every redirect replaces its history entry, so Back never lands on a page that sends the user on.
+- Boot gate: `App` is the root layout. It runs one refresh to restore the session behind a neutral
+  loading state, and only then renders the routes: a signed-in user who opens a link or reloads
+  never sees the login page flash, and a first visit lands on login.
+- `RequireSession`, the layout of the signed-in pages, renders `AppShell` with the session's role,
+  or sends the user to `/login?next=<the path and query asked for>`. `RequireNoSession`, the login
+  page's, sends a user with a session, signed in just now or already, to `next`.
+- `next` is followed only when `safeNextPath` reads it as a page of this app: it starts with `/`,
+  not `//` nor `/\`, and the URL constructor resolves it to our own origin (a tab or a newline the
+  parser drops could otherwise make `//`). Anything else goes to `/home`: never an open redirect.
+- The store says why it holds no session (`SignOutReason`): a logout lands on `/login` with no page
+  to return to; a refused renewal shows the "session has ended" notice and keeps `next`, so signing
+  in again returns to the page.
+- Each page titles the tab (`UI_COPY.documentTitle`): "Sign in · OTOQI", "Home · OTOQI",
+  "Transports · OTOQI".
 - A 401 on an authenticated request triggers one refresh, then one retry; a second 401 is final. The
   retry is safe for any method: the 401 comes from the guard, before the handler ran.
 - Refresh is one shared promise within a tab, inside `navigator.locks.request` across tabs: React
   StrictMode, two concurrent 401s or two tabs restored together never present the same secret twice
   (which would read as a reuse and end the session).
-- A failed refresh clears the store and shows the login page.
+- A failed refresh clears the store, and the routes show the login page.
 - Logout clears the store once the API answered 204; otherwise it shows the generic error, so a
   shared machine never keeps a live cookie behind a logged-out screen.
-- One `QueryClient`, created in `main.tsx` above both screens. Login and logout are mutations
+- One `QueryClient`, created in `main.tsx` above every route. Login and logout are mutations
   (`useLogin`, `useLogout`), and both clear its cache, so the next user starts from an empty one
   however the previous session ended.
 - The boot refresh is an effect, deliberately not a query: a query's retry or refetch could replay
@@ -680,6 +724,17 @@ web/
   `sort` and `order` (`aria-sort` on it), and the query →
   `transportKeys.list({ status, country, sort, order, cursor })` → `GET /api/v1/transports?…`.
   A new filter or sort starts again from the first page.
+- The view is the URL: `/transports?status=atRisk&country=FR&sort=driver_name&order=desc` restores
+  exactly that list, under the API's own names and values, so the address reads like the API call.
+  `useTransportsSearch` owns it on `useSearchParams`: `parseListView` reads each value against its
+  enum or the sort keys, an unknown or invalid one falling back to its default (never a 400), and
+  `listViewSearch` writes the parameters in a fixed order, each default left out: the plain list
+  is `/transports`. A filter or sort change pushes a history entry, so Back returns to the view
+  before; Reset clears the filters' parameters and keeps the sort.
+- The page is not in the URL: a keyset cursor leads forward only and is no link to share.
+  `useCursorStack` keeps the pages visited in memory for the view in the URL, so any other view,
+  reached by a filter, the sort or Back, starts at its first page and never sends a cursor of
+  another view's sort.
 - Pages: Next sends the cursor of the `Link` header; Previous goes back to the cursor before it,
   which `useCursorStack` keeps, since the API links forward only. The title shows `X-Total-Count`,
   so the list call reads the response's headers as well as its body (`readPage`). The range ends
@@ -695,26 +750,39 @@ web/
   old status. While pending, the select says it is unavailable (`aria-disabled`), keeps the focus,
   ignores a change and shows the requested value; on error it falls back to the server value and
   the row says why. A changed row can leave the filtered view, as intended.
-- No router (two screens chosen by the session), no state library.
+- Home: the Transports tile counts the list and its transports at risk, each the `X-Total-Count`
+  of a one-row page (`limit=1`, two small queries, `useTransportCounts`), refetched with the list
+  and invalidated by a status change. The at-risk count links to `/transports?status=atRisk`,
+  written by `listViewSearch`. A feature brings its own figures (`Summary`) to its tile, so a new
+  feature is one entry in `FEATURES`: its link in the top bar and its tile.
+- No state library: the URL holds the list's view, the store the session.
 
 **Conveniences**
 
 | Convenience | Call sites |
 |---|---|
-| `useSession(): Session \| null` | `App`: login or shell, and the role it passes down |
+| `useSession(): Session \| null` | `RequireSession`: the shell, and the role it passes down; `RequireNoSession` |
+| `useSessionEnded()`, `useLoggedOut()` | `LoginPage`: the notice; `RequireSession`: whether the login page keeps `next` |
+| `AppPath`, `NEXT_PARAM` | the route table, the layouts, the navigation, the home tiles, the tests and the flows |
+| `safeNextPath(next, origin)` | `RequireNoSession` |
+| `FEATURES` | `AppShell`'s navigation, `HomePage`'s tiles |
 | `useLogin()`, `useLogout()` | `LoginPage`, the top bar's "Log out" |
 | `useCan(permission): boolean` | the row's status cell: `StatusSelect` or `StatusBadge`, no role named |
-| `transportKeys.all`, `transportKeys.list(query)` | `useTransports` reads `list`, the mutation invalidates `all` |
+| `transportKeys.all`, `.list(query)`, `.count(filters)` | `useTransports` reads `list`, `useTransportCounts` `count`, the mutation invalidates `all` |
+| `useTransportsSearch()` → `{ filters, sort, setFilters, setSort }` | `TransportsPage` |
+| `parseListView(search)`, `listViewSearch(view)` | `useTransportsSearch`; the home tile's at-risk link |
+| `toSearchParams(query)` | `transportsApi`, `listViewSearch` |
 | `authorizedFetch<T>(path, init?)` → `{ body, headers }` | `transportsApi.list` (reads the headers), `transportsApi.updateStatus` |
 | `http<T>(path, init?)` → `{ body, headers }`, `ApiError` | `authorizedFetch`, `authApi` |
-| `readPage(response)`, `useCursorStack()`, `Pagination` | `transportsApi.list`; `TransportsPage` |
+| `readPage(response)`, `useCursorStack(view)`, `Pagination` | `transportsApi.list`; `TransportsPage` |
 | `formatScheduledAt(iso)`, `countryName(code)` | the table cells, the country filter |
 | `Avatar` (`initials`) | the driver cells, the top bar |
 | `CopyableText` (`useCopyToClipboard`) | the Transport ID and plate cells |
 | `STATUS_TONE` | `StatusBadge`, `StatusSelect`; a status without a tone does not compile |
-| `renderWithProviders(ui, options?)` | every page test: a fresh `QueryClient`; with `permissions`, the table and select tests |
+| `renderWithProviders(ui \| routes, options?)` | every page test: a fresh `QueryClient` and a memory router at `url`; with a `session`, the table and select tests; the app's routes for the sign-in flows |
 
-Left out: a `<Can>` component, a `useAuth` context over the store, a generic `useApiQuery`.
+Left out: a `<Can>` component, a `useAuth` context over the store, a generic `useApiQuery`, route
+loaders and actions (TanStack Query stays the one data layer).
 
 ### 6.5 Polish (block 9b)
 
@@ -833,7 +901,8 @@ filters), and every change answers a moment a user lives through.
   plugin would save 8 kB, not worth a second dependency. The libraries (148 kB) ship in a file of
   their own, preloaded beside the app's 8 kB, so a deploy of the app leaves them cached. DM Sans's
   optical-size cut adds 26 kB of font. The CSP admits, by its hash, the one stylesheet React Aria
-  injects (§9.2).
+  injects (§9.2). Block 13's router adds 32 kB; React and React Router then ship in a file of their
+  own (99 kB), the other libraries in another (81 kB), so neither passes Vite's 500 kB warning.
 - **Checked by eye:**
   - screenshots at 1280px and 390px of every state, against the real API, in
     `docs/screenshots/09b/`: login idle, pending and error; session ended; list loading, filtered,
@@ -859,6 +928,7 @@ filters), and every change answers a moment a user lives through.
 | Mass assignment, injection | whitelisted DTOs, Prisma's parameterised queries |
 | Information leaks | generic 500, no stack trace, no `X-Powered-By`, explicit `select` |
 | Public API reference | it describes the brief's own contract and holds no secret; Swagger UI's assets are checked against helmet's CSP |
+| Open redirect after sign-in | `next` is followed only when the URL constructor resolves it to a path of our own origin; anything else goes home (§6.3) |
 | Clickjacking, sniffing | `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`; the `.app` TLD is HSTS-preloaded |
 | Secret exposure | Secret Manager into Cloud Run at pinned versions, each account granted only the secrets it reads (the release job's never the JWT secret); the Terraform state bucket private and owner-only; `.env` gitignored; CI through WIF, no key file, and only `ci.yml` run by a push to `main` may take the deployer's identity |
 | Database reach | dedicated Cloud SQL instance, no authorised networks, TLS only, Cloud Run's socket |
@@ -1023,6 +1093,7 @@ PORT=3000
 | 10 | Full stack locally | compose `api` + `web`, Playwright flows in CI |
 | 11 | Infrastructure | Terraform, `terraform fmt` and `validate` in CI, `netlify.toml` |
 | 12 | Delivery | the gated `deploy` job, first deploy checked with both accounts, README completed (AI usage) |
+| 13 | Routes | React Router, the session's layouts and `next`, the home page and its counts, the list's view in the URL, the flows on the routes (D17) |
 
 ## 12. Decisions taken
 
@@ -1139,7 +1210,8 @@ row, and a sort on a column without an index reads every matching row (§15).
 
 **D13. React SPA with Vite, feature folders, TanStack Query, CSS Modules.** Two screens; server state
 is the only hard state, and TanStack Query handles its caching, races and refetches. Beat: Next.js (a
-server for a static app), a router for two screens, Redux or Zustand, Tailwind, a UI kit.
+server for a static app), a router for two screens (until a dashboard and shareable links called for
+one, D17), Redux or Zustand, Tailwind, a UI kit.
 
 **D14. Tests on what runs.** Testcontainers Postgres and HTTP for the API, MSW at the network
 boundary for the web app, Playwright for the flows. Beat: a mocked ORM or execution context (tests
@@ -1157,6 +1229,23 @@ fails when a route or a security scheme is missing. Explicit decorators, not the
 the plugin rewrites the code through TypeScript's compiler, which Vitest does not run, so tests and
 build would see two documents. Beat: a hand-written `openapi.yaml` (drifts from the code); only the
 README table (not interactive). Cost: decorators on every controller and DTO.
+
+**D17. Routes with React Router, the list's view in the URL.** It reverses D13's "no router": two
+screens chosen by the session needed none, but a home dashboard and links ops can share (a filtered
+list sent to a colleague, a reload that keeps the view, Back after a filter) do. React Router in
+data mode (`createBrowserRouter`, `RouterProvider`), version 8, the latest stable, whose data-mode
+API is v7's; no loaders or actions, so TanStack Query stays the one data layer, and the session's
+gates are two layout routes. Its layout routes, `NavLink` and `useSearchParams` are all this needs.
+Beat: TanStack Router (typed, validated search parameters, and a natural pair for TanStack Query,
+but a second routing model and a typed route tree for three pages, where one pure `parseListView`
+checks the list's four parameters); a hand-written history listener (Back, replace, links and the
+active link are what a router already gets right). The page cursor stays out of the URL: a keyset
+cursor leads forward only and encodes a row's position, not a page a colleague could open, so a
+link is a view (filters and sort) and any new view starts at its first page. The login's `next` is
+followed only when it resolves to a page of our origin (§6.3): a crafted link never sends a user to
+another site after sign-in. Cost: 32 kB gzipped of JavaScript; the fallback to `index.html` every
+host must serve (Netlify's redirect, Vite's preview); and the list's parameters become a public
+format, since renaming one breaks the links already shared.
 
 ## 14. Edge cases
 
@@ -1185,6 +1274,13 @@ The only list; each one is tested.
 - **Update**: unknown id → 404; an invalid status or an extra field → 400; the row updates in the
   list without a reload.
 - **Data**: a redeploy keeps an admin's status change.
+- **Routes**: a link opened signed out returns to that page after sign-in, its query included; a
+  `next` that leaves the site (`//evil.com`, `https://evil.com`, `/\evil.com`, a tab the URL parser
+  drops) goes home; `/login` opened signed in goes home, and so do `/` and an unknown path; a reload
+  never shows the login page to a signed-in user; logout lands on `/login` with no page to return
+  to, while an ended session keeps it.
+- **List URL**: an invalid value in the URL reads as its default, never as a 400; a default never
+  appears in it; Back after a filter or sort change returns to the view before, at its first page.
 
 ## 15. Out of scope
 

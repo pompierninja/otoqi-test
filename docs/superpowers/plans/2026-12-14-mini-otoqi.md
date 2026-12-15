@@ -789,3 +789,55 @@ it.
   `https://…/api/v1`.
 - [ ] **Step 4:** README completed: live URLs first, every section of design §10, §15 as "Out of
   scope", "How AI was used"; commit `docs: complete the readme`.
+
+## Block 13: Routes (`feat/13-routes`)
+
+Added after the delivery: a home dashboard and links ops can share call for real URLs. It reverses
+the design's "no router" (D17); design §6.3 and §6.4 are the contract.
+
+### Task 13.1: Routes and the session's layouts
+
+**Files:** Create `web/src/app/app.constants.ts` (`AppPath`, `NEXT_PARAM`), `routes.tsx`,
+`RequireSession.tsx`, `RequireNoSession.tsx`, `helpers/safeNextPath.ts` (+ test),
+`features/auth/types/signOutReason.ts`; modify `App.tsx` (the root layout), `AppShell.tsx` (the
+navigation and an `Outlet`), `main.tsx`, `sessionStore.ts`, `test/renderWithProviders.tsx` (a
+memory router), `App.test.tsx`.
+
+- [ ] **Step 1: Failing tests:** `safeNextPath` keeps a path of the app and sends home `null`, `''`,
+  `//evil.com`, `/\evil.com`, `https://evil.com` and a tab the URL parser drops; a link opened signed
+  out returns after sign-in; `/login` signed in, `/` and an unknown path go home; the navigation
+  marks the page on screen; logout lands on `/login` without `next`; an ended session keeps it.
+- [ ] **Step 2:** FAIL. **Step 3:** Implement with `react-router` (latest stable, data mode, no
+  loaders). **Step 4:** PASS. Commit `feat(web): route the app with react router`.
+
+### Task 13.2: The list's view in the URL
+
+**Files:** Create `features/transports/helpers/parseListView.ts`, `listViewSearch.ts`,
+`toSearchParams.ts` (each + test), `hooks/useTransportsSearch.ts`; modify `TransportsPage.tsx`,
+`useCursorStack.ts` (the stack belongs to one view), `TransportsPage.test.tsx`.
+
+- [ ] **Step 1: Failing tests:** a shared link's every value is read, an invalid one falls back to
+  its default, the defaults are never written; in the page, the URL's filters reach the API, a
+  change is written without defaults, Back returns to the view before at its first page.
+- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. Commit
+  `feat(web): keep the list's filters and sort in the url`.
+
+### Task 13.3: Home dashboard
+
+**Files:** Create `web/src/app/HomePage.tsx` (+ CSS Module, + test), `features.ts`,
+`features/transports/hooks/useTransportCounts.ts`, `components/TransportsSummary.tsx` (+ CSS
+Module); modify `transportsApi.ts` (`count`), `transportKeys.ts` (`count`).
+
+- [ ] **Step 1: Failing tests:** the tile shows the total and the at-risk count, each a `limit=1`
+  request, and links to `/transports?status=atRisk`; failed counts keep the links.
+- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS. Commit
+  `feat(web): count the transports and those at risk on the home page`.
+
+### Task 13.4: Flows and docs
+
+- [ ] **Step 1:** `flows.spec.ts`: the admin lands on `/home`, opens `/transports?country=FR`
+  directly, changes a status and keeps both across a reload; the viewer reaches the list through
+  the home tile. Two passing runs on the compose stack. Commit
+  `test(web): follow the routes in the browser flows`.
+- [ ] **Step 2:** Design (§6, §7, §11, D13, D17, §14), this block, the README's app section and
+  Roadmap row. Commit `docs: describe the routes`.
