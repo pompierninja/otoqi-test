@@ -1,0 +1,69 @@
+.summary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.figure {
+  color: var(--grey-900);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A count not there yet, or lost, leaves its figure empty: a bar while loading, else nothing. */
+.figure:empty {
+  display: none;
+}
+
+.summary[aria-busy='true'] .figure:empty {
+  display: inline-block;
+  inline-size: 2ch;
+  block-size: 0.75em;
+  border-radius: var(--button-radius);
+  background: var(--grey-100);
+  animation: pulse var(--duration-pulse) ease-in-out infinite;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--grey-700);
+}
+
+.total .figure {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-light);
+  line-height: 1;
+}
+
+.atRisk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-inline: calc(-1 * var(--space-3));
+  padding: var(--space-3);
+  border-radius: var(--input-radius);
+  color: var(--grey-900);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.atRisk:hover {
+  background-color: var(--grey-section);
+}
+
+.atRisk .figure {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.arrow {
+  margin-inline-start: auto;
+  font-size: var(--icon-size);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}

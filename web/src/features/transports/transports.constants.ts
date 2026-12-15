@@ -4,6 +4,7 @@ import type { Sort } from './types/sort';
 import type { SortKey } from './types/sortKey';
 import { SortOrder } from './types/sortOrder';
 import { Tone } from './types/tone';
+import type { TransportFilters } from './types/transportFilters';
 import { TransportStatus } from './types/transportStatus';
 
 // en-GB names a European zone by its abbreviation (CEST), where en-US writes GMT+2.
@@ -37,6 +38,8 @@ export const ARIA_SORT: Record<SortOrder, AriaAttributes['aria-sort']> = {
 };
 
 export const TRANSPORT_STATUSES = Object.values(TransportStatus);
+
+export const AT_RISK_FILTERS: TransportFilters = { status: TransportStatus.AtRisk };
 
 export const COUNTRIES = Object.values(Country);
 
