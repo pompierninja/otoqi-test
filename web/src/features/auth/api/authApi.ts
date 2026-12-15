@@ -4,16 +4,18 @@ import type { Session } from '../types/session';
 
 export const authApi = {
   async login(email: string, password: string): Promise<Session> {
-    const body = JSON.stringify({ email, password });
-    return toSession(await http<Session>(AuthPath.Login, { method: 'POST', body }));
+    const credentials = JSON.stringify({ email, password });
+    const { body } = await http<Session>(AuthPath.Login, { method: 'POST', body: credentials });
+    return toSession(body);
   },
 
   async refresh(): Promise<Session> {
-    return toSession(await http<Session>(AuthPath.Refresh, { method: 'POST' }));
+    const { body } = await http<Session>(AuthPath.Refresh, { method: 'POST' });
+    return toSession(body);
   },
 
-  logout(): Promise<void> {
-    return http<void>(AuthPath.Logout, { method: 'POST' });
+  async logout(): Promise<void> {
+    await http<void>(AuthPath.Logout, { method: 'POST' });
   },
 };
 

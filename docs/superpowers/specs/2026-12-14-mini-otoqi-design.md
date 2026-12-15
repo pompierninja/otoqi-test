@@ -702,8 +702,8 @@ web/
 | `useLogin()`, `useLogout()` | `LoginPage`, the top bar's "Log out" |
 | `useCan(permission): boolean` | the row's status cell: `StatusSelect` or `StatusBadge`, no role named |
 | `transportKeys.all`, `transportKeys.list(query)` | `useTransports` reads `list`, the mutation invalidates `all` |
-| `authorizedResponse<T>(path, init?)`, its body alone `authorizedFetch<T>` | `transportsApi.list` (body and headers), `transportsApi.updateStatus` |
-| `httpResponse<T>(path, init?)`, its body alone `http<T>`, `ApiError` | `authorizedFetch`, `authApi` |
+| `authorizedFetch<T>(path, init?)` → `{ body, headers }` | `transportsApi.list` (reads the headers), `transportsApi.updateStatus` |
+| `http<T>(path, init?)` → `{ body, headers }`, `ApiError` | `authorizedFetch`, `authApi` |
 | `readPage(response)`, `useCursorStack()`, `Pagination` | `transportsApi.list`; `TransportsPage` |
 | `formatScheduledAt(iso)`, `countryName(code)` | the table cells, the country filter |
 | `Avatar` (`initials`) | the driver cells, the top bar |
