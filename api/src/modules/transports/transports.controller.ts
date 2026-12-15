@@ -26,6 +26,7 @@ import { ErrorResponse } from '../../common/errors/error.response.js';
 import { parseCursor } from '../../common/pagination/page-cursor.js';
 import { setPageHeaders } from '../../common/pagination/page-headers.js';
 import { LINK_HEADER, TOTAL_COUNT_HEADER } from '../../common/pagination/pagination.constants.js';
+import type { PagePosition } from '../../common/pagination/types/page-position.js';
 import { RequirePermission } from '../authorization/decorators/require-permission.decorator.js';
 import { Permission } from '../authorization/permission.enum.js';
 import { rolesGranting } from '../authorization/role-permissions.js';
@@ -35,6 +36,7 @@ import { UpdateTransportStatusDto } from './dto/update-transport-status.dto.js';
 import { isSortValue } from './sort-value.js';
 import { TRANSPORT_ID_PARAM, TRANSPORTS_ROUTE } from './transports.constants.js';
 import { TransportsService } from './transports.service.js';
+import type { TransportField } from './types/transport-field.js';
 
 @ApiTags(TRANSPORTS_ROUTE)
 @ApiBearerAuth()
@@ -74,14 +76,7 @@ export class TransportsController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<TransportResponse[]> {
-    const after =
-      cursor === undefined
-        ? undefined
-        : parseCursor(cursor, (value) => isSortValue(query.sort, value));
-    if (after === null) {
-      throw new BadRequestException(ERROR_MESSAGES.invalidCursor);
-    }
-    const page = await this.transports.list({ ...query, after });
+    const page = await this.transports.list({ ...query, after: afterCursor(cursor, query.sort) });
     setPageHeaders(response, request, page, query.sort);
     return page.items;
   }
@@ -109,4 +104,16 @@ export class TransportsController {
     }
     return transport;
   }
+}
+
+/** The position a cursor names, or none without a cursor; one the sort cannot hold is a 400. */
+function afterCursor(cursor: string | undefined, sort: TransportField): PagePosition | undefined {
+  if (cursor === undefined) {
+    return undefined;
+  }
+  const position = parseCursor(cursor, (value) => isSortValue(sort, value));
+  if (position === null) {
+    throw new BadRequestException(ERROR_MESSAGES.invalidCursor);
+  }
+  return position;
 }
