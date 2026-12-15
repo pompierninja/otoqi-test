@@ -1260,6 +1260,21 @@ the token would need a second copy); Redux Toolkit (a framework for one value); 
 retries and refetches could replay a refresh secret). Cost: one dependency where the platform
 already had the primitive, the one exception to §1's anti-goal, taken for readability.
 
+**D19. Postgres enums for the closed lists.** Status, country and role are Postgres enums: the
+database refuses any other value, and one declaration in `schema.prisma` gives the column type and
+the TypeScript enum that the DTOs (`@IsEnum`), the service and the seed read. The brief fixes the
+values, and none is expected to change soon. Beat: a text column with a `CHECK` constraint (as
+strict, easier to change, but Prisma does not model it: the migration is hand-written and the list
+is written again in TypeScript, two lists to keep in step); a reference table such as `countries`
+(the right shape once a value carries data, but a table, a join and a route for four fixed codes).
+Cost: an enum sorts in its declared order (`Start`, `inGoing`, `Finish`, `atRisk`; `FR`, `DE`, `IT`,
+`ES`) and Prisma compares it by equality only, so a keyset bound on it is a list of the values that
+follow (`ENUM_ORDERS`, D12); adding a value is a migration (`ALTER TYPE … ADD VALUE`, instant, no
+table rewrite) and a release; removing or renaming one means recreating the type. A new country
+every few months stays a small pull request. Countries become a reference table when ops must open
+a market without a release or a country carries data of its own (§15); statuses and roles stay
+enums, since a new one needs code anyway (its badge, its line in the permission matrix).
+
 ## 14. Edge cases
 
 The only list; each one is tested.
@@ -1322,4 +1337,5 @@ Named on purpose; the README carries this list as is.
 | Other services verifying tokens | one service | asymmetric keys and a JWKS endpoint |
 | An audit log of status changes | not in the brief | `changed_by` and `changed_at`, or an events table |
 | Drivers as an entity | the brief gives a name only, with no identifier to tell two drivers of the same name apart, and no story touches drivers | a `drivers` table (identity, self-employed status, documents) referenced by `driver_id`, the API still answering `driver_name` through a join; if drivers get an app, they become users with a `driver` role and its permissions |
+| Countries as a reference table | four markets fixed by the brief; a new one is a migration and a release, fine every few months | a `countries` table (ISO code, name, time zone, currency, active) referenced by `transports.country`, so opening a market is an insert, not a release; the web app reads the list from the API |
 | SSO for ops staff | two demo accounts | OIDC with OTOQI's identity provider |
