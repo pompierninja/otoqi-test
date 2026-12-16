@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router';
 import { refreshSession } from '../features/auth/session/refreshSession';
 import { isUnauthorized } from '../shared/api/isUnauthorized';
+import { BootLoader } from './BootLoader';
 import { ServiceUnavailable } from './ServiceUnavailable';
 import { BootState } from './types/bootState';
 
@@ -25,7 +26,7 @@ export function App() {
   }, [restoring]);
 
   if (boot === BootState.Restoring) {
-    return <main aria-busy="true" />;
+    return <BootLoader />;
   }
   if (boot === BootState.Ready) {
     return <Outlet />;

@@ -1,0 +1,41 @@
+.page {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-5);
+  min-height: 100dvh;
+  padding: var(--page-gutter);
+}
+
+/* The login page's grey canvas, once the wait is felt: a quick restore stays white throughout. */
+.page[data-shown] {
+  background: var(--grey-50);
+  animation: appear var(--duration-base) var(--ease-out);
+}
+
+.stage {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-5);
+}
+
+/* Its room is held from the start, so the explanation arriving moves nothing above it. */
+.status {
+  min-block-size: 2lh;
+  max-inline-size: 22rem;
+  color: var(--grey-600);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.explanation {
+  animation: appear var(--duration-base) var(--ease-out);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

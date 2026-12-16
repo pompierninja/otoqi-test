@@ -12,6 +12,8 @@ export const BOOT_COPY = {
   unavailable: 'The service cannot be reached. Please try again in a moment.',
   retry: 'Retry',
   retrying: 'Retrying…',
+  loading: 'Loading OTOQI…',
+  slowStart: 'Getting things ready. This can take a few seconds.',
 } as const;
 
 export const NAV_COPY = {
