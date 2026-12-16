@@ -17,11 +17,11 @@ const PASSWORD = 'wrong-password';
 
 describe('LoginPage', () => {
   it.each([
-    [AUTH_ERRORS.invalidCredentials, HttpStatus.Unauthorized],
-    [AUTH_ERRORS.invalidCredentials, HttpStatus.BadRequest],
-    [AUTH_ERRORS.tooManyAttempts, HttpStatus.TooManyRequests],
-    [AUTH_ERRORS.generic, HttpStatus.InternalServerError],
-  ])('shows "%s" on %i', async (message, status) => {
+    [AUTH_ERRORS.invalidCredentials, HttpStatus.Unauthorized, true],
+    [AUTH_ERRORS.invalidCredentials, HttpStatus.BadRequest, true],
+    [AUTH_ERRORS.tooManyAttempts, HttpStatus.TooManyRequests, false],
+    [AUTH_ERRORS.generic, HttpStatus.InternalServerError, false],
+  ])('shows "%s" on %i, the fields marked invalid: %s', async (message, status, invalid) => {
     const refresh = vi.fn(() => emptyResponse(HttpStatus.Unauthorized));
     server.use(
       mockHttp.post(LOGIN_URL, () => emptyResponse(status)),
@@ -35,6 +35,15 @@ describe('LoginPage', () => {
     await user.click(screen.getByRole('button', { name: LOGIN_COPY.submit }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    // Only rejected credentials are the fields' fault: a throttle or a server error is not.
+    expect(screen.getByLabelText(LOGIN_COPY.email)).toHaveAttribute(
+      'aria-invalid',
+      String(invalid),
+    );
+    expect(screen.getByLabelText(LOGIN_COPY.password)).toHaveAttribute(
+      'aria-invalid',
+      String(invalid),
+    );
     expect(refresh).not.toHaveBeenCalled();
   });
 

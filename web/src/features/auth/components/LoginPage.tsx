@@ -7,10 +7,11 @@ import { TextField } from '../../../shared/ui/TextField';
 import { AlertTone, ButtonVariant } from '../../../shared/ui/ui.constants';
 import { UI_COPY } from '../../../shared/ui/ui.copy';
 import { Wordmark } from '../../../shared/ui/Wordmark';
-import { AUTH_ERRORS, LOGIN_COPY } from '../auth.copy';
-import { loginErrorMessage } from '../helpers/loginErrorMessage';
+import { LOGIN_COPY, LOGIN_FAILURE_MESSAGE } from '../auth.copy';
+import { loginFailureOf } from '../helpers/loginFailureOf';
 import { useLogin } from '../hooks/useLogin';
 import { useSignOutReason } from '../session/sessionStore';
+import { LoginFailure } from '../types/loginFailure';
 import { SignOutReason } from '../types/signOutReason';
 import styles from './LoginPage.module.css';
 
@@ -20,8 +21,8 @@ export function LoginPage() {
   const emailRef = useRef<HTMLInputElement>(null);
   const sessionEnded = useSignOutReason() === SignOutReason.SessionEnded;
   const { mutate: logIn, isPending, error } = useLogin();
-  const errorMessage = error && loginErrorMessage(error);
-  const credentialsRejected = errorMessage === AUTH_ERRORS.invalidCredentials;
+  const failure = error && loginFailureOf(error);
+  const credentialsRejected = failure === LoginFailure.InvalidCredentials;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -40,9 +41,7 @@ export function LoginPage() {
           </h1>
           <p className={styles.productLine}>{LOGIN_COPY.productLine}</p>
         </div>
-        {sessionEnded && !errorMessage && (
-          <Alert tone={AlertTone.Info}>{LOGIN_COPY.sessionEnded}</Alert>
-        )}
+        {sessionEnded && !failure && <Alert tone={AlertTone.Info}>{LOGIN_COPY.sessionEnded}</Alert>}
         <form className={styles.form} onSubmit={handleSubmit}>
           <TextField
             ref={emailRef}
@@ -78,7 +77,7 @@ export function LoginPage() {
             {isPending && <Spinner />}
             {isPending ? LOGIN_COPY.submitting : LOGIN_COPY.submit}
           </Button>
-          {errorMessage && <Alert>{errorMessage}</Alert>}
+          {failure && <Alert>{LOGIN_FAILURE_MESSAGE[failure]}</Alert>}
         </form>
       </div>
     </main>
