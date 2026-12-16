@@ -640,8 +640,8 @@ web/
     │   │   │   ├── useLogin.ts             mutation; clears the cache, then stores the session
     │   │   │   ├── useLogout.ts            mutation; on 204, clears the session and the cache
     │   │   │   └── useCan.ts
-    │   │   ├── helpers/loginErrorMessage.ts
-    │   │   ├── types/                      Role, Permission (contract mirrors), Session, Credentials, SignOutReason
+    │   │   ├── helpers/loginFailureOf.ts   the failure a sign-in error is, by status, never by its text
+    │   │   ├── types/                      Role, Permission (contract mirrors), Session, Credentials, SignOutReason, LoginFailure
     │   │   └── components/                 LoginPage, AccountControls (the avatar, the role, Log out)
     │   └── transports/
     │       ├── transports.constants.ts     APP_LOCALE, REFETCH_INTERVAL_MS, STATUS_TONE, DEFAULT_SORT, AT_RISK_FILTERS

@@ -1,3 +1,4 @@
+import { LoginFailure } from './types/loginFailure';
 import { Role } from './types/role';
 
 export const LOGIN_COPY = {
@@ -24,6 +25,12 @@ export const AUTH_ERRORS = {
   tooManyAttempts: 'Too many attempts. Try again in a minute.',
   generic: 'Something went wrong. Please try again.',
 } as const;
+
+export const LOGIN_FAILURE_MESSAGE: Record<LoginFailure, string> = {
+  [LoginFailure.InvalidCredentials]: AUTH_ERRORS.invalidCredentials,
+  [LoginFailure.TooManyAttempts]: AUTH_ERRORS.tooManyAttempts,
+  [LoginFailure.Unknown]: AUTH_ERRORS.generic,
+};
 
 export const ROLE_LABEL: Record<Role, string> = {
   [Role.Admin]: 'Admin',
