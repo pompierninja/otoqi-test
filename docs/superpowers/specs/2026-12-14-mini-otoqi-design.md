@@ -330,8 +330,9 @@ on its own: a page 200,000 rows deep under a status filter reads 52 index entrie
   overwrites an admin's change.
 - The CSV is ours and committed, not a trust boundary: lines split on `/\r?\n/`, empty lines
   skipped, eight fields per line and a status and a country their enums hold, or the seed stops
-  and names the line (`Transports CSV line 12: unknown status 'X'`), with no cast. The primary key
-  rejects duplicates in the database itself.
+  and names the line (`Transports CSV line 12: unknown status 'X'`), with no cast. A repeated id
+  would be skipped by `skipDuplicates`, not rejected: the e2e seed test, which checks the brief's
+  count per country, catches it.
 - The release job runs `prisma migrate deploy`, then `node dist/seed/seed.main.js`. Compose, the
   e2e suite and prod take the same path.
 - The seed lives in `src/seed/`, apart from `src/database/`, which holds the connection alone: the
@@ -1312,7 +1313,7 @@ The only list; each one is tested.
 
 ## 15. Out of scope
 
-Named on purpose; the README carries this list as is.
+Named on purpose; the README links here.
 
 | What | Why not now | What we would do |
 |---|---|---|
@@ -1332,10 +1333,11 @@ Named on purpose; the README carries this list as is.
 | A base image pinned by digest | rebuilds should pick up Node's patches without a bot to move the pin | digest pins kept current by Renovate |
 | Indexes for the other sort columns | ops read the list by schedule, which is indexed; a page sorted by another column reads and sorts every matching row: instant at 230, 90 ms on a million | an index `(column, id)` per sort the web app offers, and one per filter with it |
 | A total that does not count | the count reads every matching row: instant at 230, 59 ms for 250,000 of a million | the planner's estimate, or "more than N" past a cap |
+| Search by plate or id | the brief asks for the status and country filters only; ops look for one transport, they do not page to it | a `q` parameter combined with the filters and the cursor: an id read by its primary key, a plate by `ILIKE` on a `pg_trgm` index, which finds any fragment in either case |
 | Push updates | a 30 s refetch suits a demo | server-sent events |
 | Concurrent admin edits | the last write wins | a version column, `If-Match`, 412 |
 | Other services verifying tokens | one service | asymmetric keys and a JWKS endpoint |
 | An audit log of status changes | not in the brief | `changed_by` and `changed_at`, or an events table |
-| Drivers as an entity | the brief gives a name only, with no identifier to tell two drivers of the same name apart, and no story touches drivers | a `drivers` table (identity, self-employed status, documents) referenced by `driver_id`, the API still answering `driver_name` through a join; if drivers get an app, they become users with a `driver` role and its permissions |
+| Drivers as an entity | the brief gives a name only, with no identifier to tell two drivers of the same name apart, and no story touches drivers; this tool's users are ops staff, and drivers have tools of their own | a `drivers` table (identity, self-employed status, documents) referenced by `driver_id`, the API still answering `driver_name` through a join; a driver calling this API would need a `driver` role and an ownership filter, since a driver sees only their own transports |
 | Countries as a reference table | four markets fixed by the brief; a new one is a migration and a release, fine every few months | a `countries` table (ISO code, name, time zone, currency, active) referenced by `transports.country`, so opening a market is an insert, not a release; the web app reads the list from the API |
 | SSO for ops staff | two demo accounts | OIDC with OTOQI's identity provider |
