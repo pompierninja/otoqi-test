@@ -1346,7 +1346,7 @@ Named on purpose; the README links here.
 | A per-client bound on argon2id's CPU | a client that changes the email at every attempt starts a new budget each time; three instances at most cap the cost | a looser second budget per address, or rate limiting at the edge (Cloud Armor) |
 | Throttle counters shared across instances | three instances at most | a Redis store for `@nestjs/throttler` |
 | An idle timeout | a 12 h session covers a shift | an idle expiry column checked at refresh |
-| Pruning ended sessions | one small row per login | a scheduled `DELETE … WHERE expires_at < now()` |
+| Pruning ended sessions | a login adds one small row, and an expired or revoked one stays: a few a day for a team of ops, and every session read goes by primary key, so the table's size costs nothing. The rows are also the only record of who signed in and when (`expires_at` less 12 h) | a scheduled delete of the sessions ended past a retention period, `expires_at` or `revoked_at` older than it (Cloud Scheduler running a Cloud Run job, or `pg_cron`); the retention is how long sign-ins must stay traceable |
 | An admin action to revoke a user's sessions | the statement exists, the brief has no admin UI | an endpoint behind a new permission, and an index on `sessions.user_id` |
 | A DML-only database role for the API | one app on its own instance | separate migration and runtime roles |
 | Secrets kept out of Terraform state | the state bucket is locked down as a secret store | write-only arguments and ephemeral resources |
