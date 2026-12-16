@@ -1,0 +1,26 @@
+/* The login page's grey canvas, so a failed boot looks like the app, not like a crash. */
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--page-gutter);
+  background: var(--grey-50);
+}
+
+.content {
+  display: grid;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 25rem;
+}
+
+.title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-light);
+  line-height: var(--leading-tight);
+}
+
+.keyWord {
+  color: var(--red-500);
+  font-weight: var(--weight-bold);
+}

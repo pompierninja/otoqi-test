@@ -614,16 +614,17 @@ web/
     ├── main.tsx                            the one QueryClient, the browser router, their providers
     ├── app/
     │   ├── app.constants.ts                AppPath (the pages' paths), NEXT_PARAM
-    │   ├── app.copy.ts                     the home page's and the navigation's copy
+    │   ├── app.copy.ts                     the home page's, the navigation's and the boot failure's copy
     │   ├── routes.tsx                      the route table, read by main.tsx and the tests
     │   ├── features.ts                     FEATURES: one entry per feature, its nav link and its tile
     │   ├── App.tsx                         the root layout: the boot restore, then the routes
+    │   ├── ServiceUnavailable.tsx          the boot's answer when the API cannot be reached, with Retry
     │   ├── RequireNoSession.tsx            the login page's layout: signed in, on to next or home
     │   ├── RequireSession.tsx              the signed-in pages' layout: AppShell, or the login page
     │   ├── AppShell.tsx                    top bar, navigation, the page in an Outlet
     │   ├── HomePage.tsx                    the title, one tile per feature
     │   ├── helpers/safeNextPath.ts         next, if it is a page of this app; else home
-    │   └── types/                          AppShellProps, Feature
+    │   └── types/                          AppShellProps, Feature, BootState, ServiceUnavailableProps
     ├── features/
     │   ├── auth/
     │   │   ├── auth.constants.ts           REFRESH_LOCK_NAME, AuthPath, the bearer header
@@ -661,6 +662,7 @@ web/
     │       └── components/                 TransportsPage, TransportsEmptyState, FilterBar, CountryFlag, TransportTable, StatusBadge, StatusSelect, TransportsSummary
     ├── shared/
     │   ├── api/http.ts                     fetch, JSON, ApiError; knows nothing of auth
+    │   ├── api/isUnauthorized.ts           whether an error is the API's 401, the one that ends a session
     │   ├── pagination/
     │   │   ├── pagination.constants.ts     PAGE_SIZE, MIN_PAGE_SIZE, CURSOR_PARAM, the Link and X-Total-Count headers
     │   │   ├── pagination.copy.ts
@@ -704,13 +706,20 @@ web/
   to return to; a refused renewal shows the "session has ended" notice and keeps `next`, so signing
   in again returns to the page.
 - Each page titles the tab (`UI_COPY.documentTitle`): "Sign in · OTOQI", "Home · OTOQI",
-  "Transports · OTOQI".
+  "Transports · OTOQI", and "Unavailable · OTOQI" for a boot that cannot reach the API.
 - A 401 on an authenticated request triggers one refresh, then one retry; a second 401 is final. The
   retry is safe for any method: the 401 comes from the guard, before the handler ran.
 - Refresh is one shared promise within a tab, inside `navigator.locks.request` across tabs: React
   StrictMode, two concurrent 401s or two tabs restored together never present the same secret twice
   (which would read as a reuse and end the session).
-- A failed refresh clears the store, and the routes show the login page.
+- Only a refused refresh (401, `isUnauthorized`) clears the store, and the routes show the login
+  page. A 5xx or a lost connection does not end the session: the store keeps it, and the request
+  that needed the refresh fails like any other. At boot, such a failure shows `ServiceUnavailable`
+  ("Service unavailable", "The service cannot be reached. Please try again in a moment.") instead
+  of a login page that could not get past it either. Its Retry stays on screen while the restore
+  runs again ("Retrying…", the focus on it), only once the failed one has settled. Should the API
+  have rotated the secret before failing (an error after the commit, a proxy timeout), the replay
+  reads as a reuse and ends the session: the login page, as before this rule, never worse.
 - Logout clears the store once the API answered 204; otherwise it shows the generic error, so a
   shared machine never keeps a live cookie behind a logged-out screen.
 - One `QueryClient`, created in `main.tsx` above every route. Login and logout are mutations
@@ -795,8 +804,9 @@ filters), and every change answers a moment a user lives through.
 - **Feedback, one component per kind:**
   - an `Alert`, which replaces block 8's `ErrorMessage` rather than standing beside it: a Phosphor
     `WarningCircle`, `--red-700` text on a faint red tint, its message `role="alert"`. It carries
-    the login error, the list's load error with its "Retry" pill, a failed logout and a failed
-    status change. Its `Info` tone (grey, `Info` icon) carries the session-ended notice;
+    the login error, the list's load error with its "Retry" pill, a boot that cannot reach the API
+    with its own, a failed logout and a failed status change. Its `Info` tone (grey, `Info` icon)
+    carries the session-ended notice;
   - a `Spinner`: a Phosphor `CircleNotch`, turning, beside the pending label of a button. The label
     says what happens ("Signing in…", "Logging out…", "Retrying…"), and a busy pill keeps its
     colour (`aria-busy`) rather than fading as a disabled one does;
@@ -1317,8 +1327,7 @@ Named on purpose; the README links here.
 
 | What | Why not now | What we would do |
 |---|---|---|
-| A grace window for a lost rotation response | a reload in the milliseconds after the commit is rare and fails safe, to the login page | a short reuse interval for a token whose successor was never used (Auth0, Okta) |
-| Telling a failed refresh from an ended session | any failed refresh returns to the login page | a retry state for a 5xx or a network error |
+| A grace window for a lost rotation response | a response lost after the commit (a reload in those milliseconds, an error after the commit, a proxy timeout) is rare and fails safe, to the login page | a short reuse interval for a token whose successor was never used (Auth0, Okta) |
 | The client's own address behind the proxy | through Netlify the address is the edge's, so the login budget is in effect per account: anyone can keep one account locked out of the web app a minute at a time, never the others | the client address from Netlify's signed proxy header, or per-account backoff in a shared store |
 | A per-client bound on argon2id's CPU | a client that changes the email at every attempt starts a new budget each time; three instances at most cap the cost | a looser second budget per address, or rate limiting at the edge (Cloud Armor) |
 | Throttle counters shared across instances | three instances at most | a Redis store for `@nestjs/throttler` |

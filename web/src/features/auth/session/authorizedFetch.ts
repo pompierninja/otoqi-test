@@ -1,6 +1,5 @@
-import { HttpStatus } from '../../../shared/api/api.constants';
-import { ApiError } from '../../../shared/api/apiError';
 import { http } from '../../../shared/api/http';
+import { isUnauthorized } from '../../../shared/api/isUnauthorized';
 import type { ApiResponse } from '../../../shared/types/apiResponse';
 import { AUTHORIZATION_HEADER, BEARER_SCHEME } from '../auth.constants';
 import { refreshSession } from './refreshSession';
@@ -16,7 +15,7 @@ export async function authorizedFetch<T>(
     try {
       return await http<T>(path, withBearer(init, session.token));
     } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== HttpStatus.Unauthorized) {
+      if (!isUnauthorized(error)) {
         throw error;
       }
     }

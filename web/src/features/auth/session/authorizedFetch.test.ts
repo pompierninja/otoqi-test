@@ -106,6 +106,30 @@ describe('authorizedFetch', () => {
     expect(getSession()).toBeNull();
   });
 
+  it('keeps the session when the refresh fails with a server error', async () => {
+    setSession(STALE_SESSION);
+    const refresh = vi.fn(() => emptyResponse(HttpStatus.InternalServerError));
+    server.use(mockHttp.get(RESOURCE_URL, unauthorized), mockHttp.post(REFRESH_URL, refresh));
+
+    await expect(authorizedFetch(PATH)).rejects.toMatchObject({
+      status: HttpStatus.InternalServerError,
+    });
+
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(getSession()).toEqual(STALE_SESSION);
+  });
+
+  it('keeps the session when the refresh never reaches the API', async () => {
+    setSession(STALE_SESSION);
+    const refresh = vi.fn(() => HttpResponse.error());
+    server.use(mockHttp.get(RESOURCE_URL, unauthorized), mockHttp.post(REFRESH_URL, refresh));
+
+    await expect(authorizedFetch(PATH)).rejects.toBeInstanceOf(TypeError);
+
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(getSession()).toEqual(STALE_SESSION);
+  });
+
   it('does not refresh when the login itself answers 401', async () => {
     const refresh = vi.fn(() => HttpResponse.json(FRESH_SESSION));
     server.use(mockHttp.post(LOGIN_URL, unauthorized), mockHttp.post(REFRESH_URL, refresh));
