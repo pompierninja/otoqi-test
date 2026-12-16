@@ -196,6 +196,28 @@ describe('App', () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it('shows the loader once a restore takes a moment', async () => {
+    // The restore waits for the test's go, so the loader can be seen while it runs.
+    let answerRefresh = (): void => undefined;
+    const refreshAnswered = new Promise<void>((resolve) => {
+      answerRefresh = resolve;
+    });
+    server.use(
+      mockHttp.post(REFRESH_URL, async () => {
+        await refreshAnswered;
+        return HttpResponse.json(ADMIN_SESSION);
+      }),
+    );
+    renderApp();
+
+    // Blank at first, so a quick restore never flashes the loader.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(await screen.findByText(BOOT_COPY.loading)).toBeInTheDocument();
+    answerRefresh();
+    expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+    expect(screen.queryByText(BOOT_COPY.loading)).not.toBeInTheDocument();
+  });
+
   it('shows the login page at boot when the refresh is refused', async () => {
     refuseRestore();
     renderApp();

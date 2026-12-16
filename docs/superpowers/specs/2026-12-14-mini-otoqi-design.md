@@ -618,6 +618,8 @@ web/
     │   ├── routes.tsx                      the route table, read by main.tsx and the tests
     │   ├── features.ts                     FEATURES: one entry per feature, its nav link and its tile
     │   ├── App.tsx                         the root layout: the boot restore, then the routes
+    │   ├── BootLoader.tsx                  the boot's wait, shown once it is felt, explained once it lasts
+    │   ├── JourneyMark.tsx                 the favicon's A-to-B journey, travelled in SMIL
     │   ├── ServiceUnavailable.tsx          the boot's answer when the API cannot be reached, with Retry
     │   ├── RequireNoSession.tsx            the login page's layout: signed in, on to next or home
     │   ├── RequireSession.tsx              the signed-in pages' layout: AppShell, or the login page
@@ -672,6 +674,7 @@ web/
     │   │   └── types/                      Page<T>, PageQuery, CursorStack, PaginationProps
     │   ├── helpers/initials.ts             an avatar's two letters
     │   ├── hooks/useCopyToClipboard.ts     the copy button's write and its feedback
+    │   ├── hooks/useAfter.ts               whether a delay has passed since mount: a wait shown once felt
     │   ├── ui/                             Button, Field, TextField, ComboBox, ComboBoxItem, Wordmark, Alert, Spinner, EmptyState, SkeletonRows, Avatar, CopyableText, VisuallyHidden
     │   ├── types/                          one per file: the shared components' props, ApiResponse, ErrorBody
     │   └── styles/                         tokens.css, base.css
@@ -693,9 +696,20 @@ web/
   | `/`, any other | | `/home` | `/home` |
 
   Every redirect replaces its history entry, so Back never lands on a page that sends the user on.
-- Boot gate: `App` is the root layout. It runs one refresh to restore the session behind a neutral
-  loading state, and only then renders the routes: a signed-in user who opens a link or reloads
+- Boot gate: `App` is the root layout. It runs one refresh to restore the session behind
+  `BootLoader`, and only then renders the routes: a signed-in user who opens a link or reloads
   never sees the login page flash, and a first visit lands on login.
+- `BootLoader` is for the cold start, when the API's first instance takes seconds to wake. Its
+  thresholds are timers (`useAfter`), never CSS delays, which the reduced-motion rule would drop:
+  - before 300 ms, a blank white page, so a restore that answers at once flashes nothing;
+  - from 300 ms, the login page's grey canvas fades in with `JourneyMark` and the wordmark, and the
+    `role="status"`, rendered empty from the start, says "Loading OTOQI…" (visually hidden);
+  - from 2 s, the status reads, visibly, "Getting things ready. This can take a few seconds.", in
+    room held from the start, so nothing above it moves.
+- `JourneyMark` is the favicon's journey (A, a dotted trail, B, on its own 112-unit grid) travelled
+  by a car that lights the trail behind it, B answering with a ripple, on one SMIL timeline so the
+  parts never drift apart. Under `prefers-reduced-motion` it stays drawn and still: SMIL ignores
+  the global rule that stops CSS animations, so its moving layer is hidden.
 - `RequireSession`, the layout of the signed-in pages, renders `AppShell` with the session's role,
   or sends the user to `/login?next=<the path and query asked for>`. `RequireNoSession`, the login
   page's, sends a user with a session, signed in just now or already, to `next`.

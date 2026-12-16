@@ -1,0 +1,50 @@
+.mark {
+  inline-size: 5.5rem;
+  block-size: 5.5rem;
+  overflow: visible;
+}
+
+.trail,
+.trailLit {
+  fill: none;
+  stroke: var(--red-500);
+  stroke-linecap: round;
+}
+
+/* The way still to go, faint; the car lights it as it passes. */
+.trail {
+  stroke-opacity: 0.22;
+}
+
+.fill {
+  fill: var(--red-500);
+}
+
+.halo {
+  fill: var(--red-500);
+  fill-opacity: 0.14;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--red-500);
+}
+
+/* White on the red trail, ringed so it reads over the faint dots too. */
+.car {
+  fill: var(--white);
+  stroke: var(--red-500);
+  stroke-width: 2.5;
+}
+
+.ripple {
+  fill: none;
+  stroke: var(--red-500);
+}
+
+/* SMIL ignores the global rule that stops CSS animations: the journey stays drawn, untravelled. */
+@media (prefers-reduced-motion: reduce) {
+  .motion {
+    display: none;
+  }
+}
