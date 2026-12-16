@@ -1,4 +1,4 @@
-import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { EnvironmentVariables } from '../config/environment-variables.js';
@@ -7,7 +7,7 @@ import { DB_POOL_SIZE } from './database.constants.js';
 import { databaseUrl } from './database-url.js';
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
   constructor(config: ConfigService<EnvironmentVariables, true>) {
     const connectionString = databaseUrl({
       DATABASE_HOST: config.get('DATABASE_HOST', { infer: true }),
@@ -24,7 +24,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     await this.$queryRaw`SELECT 1`;
   }
 
-  async onModuleDestroy(): Promise<void> {
+  // Nest closes the HTTP server between the destroy and shutdown hooks: a request still running keeps the pool.
+  async onApplicationShutdown(): Promise<void> {
     await this.$disconnect();
   }
 }
