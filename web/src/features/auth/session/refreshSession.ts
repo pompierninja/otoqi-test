@@ -1,3 +1,4 @@
+import { isUnauthorized } from '../../../shared/api/isUnauthorized';
 import { authApi } from '../api/authApi';
 import { REFRESH_LOCK_NAME } from '../auth.constants';
 import type { Session } from '../types/session';
@@ -19,7 +20,10 @@ async function refreshAndStore(): Promise<Session> {
     setSession(session);
     return session;
   } catch (error) {
-    endSession();
+    // Only a refusal ends the session: a 5xx or a lost connection says nothing about it.
+    if (isUnauthorized(error)) {
+      endSession();
+    }
     throw error;
   }
 }

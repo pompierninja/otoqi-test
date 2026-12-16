@@ -18,7 +18,7 @@ import { renderWithProviders } from '../test/renderWithProviders';
 import { server } from '../test/server';
 import { ADMIN_SESSION } from '../test/sessions';
 import { AppPath, NEXT_PARAM } from './app.constants';
-import { HOME_COPY } from './app.copy';
+import { BOOT_COPY, HOME_COPY } from './app.copy';
 import { appRoutes } from './routes';
 
 const LOGIN_URL = `${API_BASE}${AuthPath.Login}`;
@@ -201,6 +201,63 @@ describe('App', () => {
     renderApp();
 
     expect(await screen.findByRole('button', { name: LOGIN_COPY.submit })).toBeInTheDocument();
+  });
+
+  it.each([
+    { name: 'a server error', answer: () => emptyResponse(HttpStatus.InternalServerError) },
+    { name: 'a lost connection', answer: () => HttpResponse.error() },
+  ])(
+    'says the service is unavailable when the boot restore fails with $name',
+    async ({ answer }) => {
+      const refresh = vi.fn(answer);
+      server.use(mockHttp.post(REFRESH_URL, refresh));
+      renderApp(DEEP_LINK);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(BOOT_COPY.unavailable);
+      expect(screen.queryByRole('button', { name: LOGIN_COPY.submit })).not.toBeInTheDocument();
+      expect(refresh).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('retries the restore with the focus kept on Retry, then opens the page asked for', async () => {
+    // The second restore waits for the test's go, so the pending Retry can be seen.
+    let answerRetry = (): void => undefined;
+    const retryAnswered = new Promise<void>((resolve) => {
+      answerRetry = resolve;
+    });
+    server.use(
+      mockHttp.post(REFRESH_URL, () => emptyResponse(HttpStatus.InternalServerError), {
+        once: true,
+      }),
+      mockHttp.post(REFRESH_URL, async () => {
+        await retryAnswered;
+        return HttpResponse.json(ADMIN_SESSION);
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp(DEEP_LINK);
+
+    await user.click(await screen.findByRole('button', { name: BOOT_COPY.retry }));
+
+    const retrying = screen.getByRole('button', { name: BOOT_COPY.retrying });
+    expect(retrying).toHaveFocus();
+    expect(retrying).toHaveAttribute('aria-disabled', 'true');
+    answerRetry();
+    expect(await screen.findByRole('button', { name: LOGOUT_COPY.logOut })).toBeInTheDocument();
+    expect(urlOf(router.state.location)).toBe(DEEP_LINK);
+  });
+
+  it('stays on the unavailable screen when the retry fails too', async () => {
+    const refresh = vi.fn(() => emptyResponse(HttpStatus.InternalServerError));
+    server.use(mockHttp.post(REFRESH_URL, refresh));
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole('button', { name: BOOT_COPY.retry }));
+
+    expect(await screen.findByRole('button', { name: BOOT_COPY.retry })).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent(BOOT_COPY.unavailable);
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it('shows no notice on a first visit', async () => {

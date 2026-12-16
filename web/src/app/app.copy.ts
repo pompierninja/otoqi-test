@@ -5,6 +5,15 @@ export const HOME_COPY = {
   description: 'Open a list, or go straight to what needs attention.',
 } as const;
 
+export const BOOT_COPY = {
+  screen: 'Unavailable',
+  title: 'Service',
+  titleKeyWord: 'unavailable',
+  unavailable: 'The service cannot be reached. Please try again in a moment.',
+  retry: 'Retry',
+  retrying: 'Retrying…',
+} as const;
+
 export const NAV_COPY = {
   label: 'Main',
 } as const;
