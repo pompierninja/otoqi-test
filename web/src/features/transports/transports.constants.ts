@@ -43,6 +43,10 @@ export const AT_RISK_FILTERS: TransportFilters = { status: TransportStatus.AtRis
 
 export const COUNTRIES = Object.values(Country);
 
+// The API's rule for q (D1): the URL never holds a search it would answer with a 400.
+export const SEARCH_MAX_LENGTH = 64;
+export const SEARCHABLE = /[\p{L}\p{N}]/u;
+
 export const STATUS_TONE: Record<TransportStatus, Tone> = {
   [TransportStatus.Start]: Tone.Neutral,
   [TransportStatus.InGoing]: Tone.Info,

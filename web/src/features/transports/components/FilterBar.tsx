@@ -3,11 +3,13 @@ import type { Key } from 'react-aria-components';
 import { Button } from '../../../shared/ui/Button';
 import { ComboBox } from '../../../shared/ui/ComboBox';
 import { ComboBoxItem } from '../../../shared/ui/ComboBoxItem';
+import { SearchField } from '../../../shared/ui/SearchField';
 import { ButtonVariant } from '../../../shared/ui/ui.constants';
 import { countryName } from '../helpers/countryName';
 import { findOption } from '../helpers/findOption';
 import { isFiltered } from '../helpers/isFiltered';
-import { COUNTRIES, TRANSPORT_STATUSES } from '../transports.constants';
+import { searchTerm } from '../helpers/searchTerm';
+import { COUNTRIES, SEARCH_MAX_LENGTH, TRANSPORT_STATUSES } from '../transports.constants';
 import { STATUS_LABEL, TRANSPORTS_COPY } from '../transports.copy';
 import type { FilterBarProps } from '../types/filterBarProps';
 import { CountryFlag } from './CountryFlag';
@@ -17,7 +19,11 @@ import { StatusBadge } from './StatusBadge';
 // "All" is no status and no country: choosing it leaves the filter undefined.
 const ALL = 'all';
 
-export function FilterBar({ filters, onChange }: FilterBarProps) {
+export function FilterBar({ filters, onChange, onSearch }: FilterBarProps) {
+  function handleSearch(text: string): void {
+    onSearch(searchTerm(text));
+  }
+
   function handleStatusChange(key: Key): void {
     onChange({ ...filters, status: findOption(TRANSPORT_STATUSES, String(key)) });
   }
@@ -31,7 +37,16 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
   }
 
   return (
-    <div className={styles.bar}>
+    <search className={styles.bar}>
+      <div className={styles.search}>
+        <SearchField
+          label={TRANSPORTS_COPY.search}
+          placeholder={TRANSPORTS_COPY.searchPlaceholder}
+          value={filters.q ?? ''}
+          onSearch={handleSearch}
+          maxLength={SEARCH_MAX_LENGTH}
+        />
+      </div>
       <div className={styles.filter}>
         <ComboBox
           label={TRANSPORTS_COPY.statusFilter}
@@ -83,6 +98,6 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           {TRANSPORTS_COPY.reset}
         </Button>
       </div>
-    </div>
+    </search>
   );
 }

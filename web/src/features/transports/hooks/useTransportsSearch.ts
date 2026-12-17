@@ -13,6 +13,15 @@ export function useTransportsSearch() {
     viewKey: String(listViewSearch(view)),
     setFilters: (filters: TransportFilters) =>
       setSearchParams(listViewSearch({ ...view, filters })),
+    setSearch: (q: string | undefined) => {
+      if (q === view.filters.q) {
+        return;
+      }
+      setSearchParams(listViewSearch({ ...view, filters: { ...view.filters, q } }), {
+        // Typing refines the search in force: Back leaves it in one step, never letter by letter.
+        replace: view.filters.q !== undefined,
+      });
+    },
     setSort: (sort: Sort) => setSearchParams(listViewSearch({ ...view, sort })),
   };
 }

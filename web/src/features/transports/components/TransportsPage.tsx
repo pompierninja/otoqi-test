@@ -18,7 +18,7 @@ import styles from './TransportsPage.module.css';
 import { TransportTable } from './TransportTable';
 
 export function TransportsPage() {
-  const { filters, sort, viewKey, setFilters, setSort } = useTransportsSearch();
+  const { filters, sort, viewKey, setFilters, setSearch, setSort } = useTransportsSearch();
   const { cursor, pageIndex, goToNext, goToPrevious } = useCursorStack(viewKey);
   const {
     data: page,
@@ -35,6 +35,7 @@ export function TransportsPage() {
     cursor,
   });
   const rowCount = page?.items.length;
+  const searched = filters.q !== undefined && page !== undefined && !isPlaceholderData;
   const showsTable = isPending || (rowCount !== undefined && rowCount > 0);
 
   function handleResetFilters(): void {
@@ -58,8 +59,12 @@ export function TransportsPage() {
             {TRANSPORTS_COPY.description(REFETCH_INTERVAL_SECONDS)}
           </p>
         </div>
-        <FilterBar filters={filters} onChange={setFilters} />
+        <FilterBar filters={filters} onChange={setFilters} onSearch={setSearch} />
       </header>
+      {/* The list changes as the search is typed: its count is said, from a region there beforehand. */}
+      <VisuallyHidden>
+        <span role="status">{searched ? TRANSPORTS_COPY.matches(page.total) : ''}</span>
+      </VisuallyHidden>
       {isError && (
         <Alert
           action={

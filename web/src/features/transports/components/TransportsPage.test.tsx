@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { HttpResponse, http as mockHttp } from 'msw';
 import type { Location } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppPath } from '../../../app/app.constants';
 import { API_BASE, HttpStatus } from '../../../shared/api/api.constants';
 import {
@@ -12,6 +12,8 @@ import {
   TOTAL_COUNT_HEADER,
 } from '../../../shared/pagination/pagination.constants';
 import { PAGINATION_COPY } from '../../../shared/pagination/pagination.copy';
+import { SEARCH_DEBOUNCE_MS } from '../../../shared/ui/ui.constants';
+import { UI_COPY } from '../../../shared/ui/ui.copy';
 import { emptyResponse } from '../../../test/emptyResponse';
 import { renderWithProviders } from '../../../test/renderWithProviders';
 import { server } from '../../../test/server';
@@ -49,6 +51,11 @@ const SHARED_QUERY = {
 } satisfies Partial<TransportQuery>;
 const SHARED_URL = `${AppPath.Transports}?${toSearchParams(SHARED_QUERY)}`;
 const INVALID_URL = `${AppPath.Transports}?status=atrisk&sort=password`;
+// Carlos García's transport, found by his name typed without its accent.
+const SEARCH = 'garcia';
+const FIRST_NAME = 'carlos';
+const FULL_NAME = `${FIRST_NAME} ${SEARCH}`;
+const SEARCH_URL = `${AppPath.Transports}?${toSearchParams({ q: SEARCH })}`;
 
 const TRANSPORTS: Transport[] = [
   {
@@ -93,9 +100,10 @@ const MANY_TRANSPORTS = Array.from({ length: 2 * PAGE_SIZE + LAST_PAGE_ROWS }, (
   id: `TRP-${index}`,
 }));
 
-// Answers as the API does: filters narrow the list, a page holds `limit` rows after its cursor
-// (an offset here, opaque to the app), and a Link header leads to the next page. It reads the rows
-// at each request, so a test can change them; it ignores the sort, which the app must not redo.
+// Answers as the API does: the search and the filters narrow the list, a page holds `limit` rows
+// after its cursor (an offset here, opaque to the app), and a Link header leads to the next page. It
+// reads the rows at each request, so a test can change them; it ignores the sort, which the app must
+// not redo.
 function serveTransports(transports: readonly Transport[]): Record<string, string>[] {
   const sentQueries: Record<string, string>[] = [];
   server.use(
@@ -105,7 +113,10 @@ function serveTransports(transports: readonly Transport[]): Record<string, strin
       sentQueries.push(params);
       const query: Partial<Record<keyof TransportQuery, string>> = params;
       const matching = transports.filter(
-        ({ status, country }) => matches(query.status, status) && matches(query.country, country),
+        (transport) =>
+          found(query.q, transport) &&
+          matches(query.status, transport.status) &&
+          matches(query.country, transport.country),
       );
       const start = Number(query.cursor ?? 0);
       const end = start + Number(query.limit);
@@ -123,6 +134,28 @@ function serveTransports(transports: readonly Transport[]): Record<string, strin
 // A filter left out matches every row.
 function matches(filter: string | undefined, value: string): boolean {
   return filter === undefined || filter === value;
+}
+
+// Each word in one text field, accents, case and separators aside, as the API reads a search.
+function found(q: string | undefined, transport: Transport): boolean {
+  const fields = [
+    transport.id,
+    transport.vehicle_plate,
+    transport.from_location,
+    transport.to_location,
+    transport.driver_name,
+  ].map(searchKey);
+  return (
+    q === undefined ||
+    q.split(' ').every((word) => fields.some((field) => field.includes(searchKey(word))))
+  );
+}
+
+function searchKey(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .toLowerCase();
 }
 
 function rowOf(id: string): HTMLElement {
@@ -159,6 +192,15 @@ function filterNamed(name: string): HTMLElement {
 async function chooseFilter(user: UserEvent, filter: string, option: string): Promise<void> {
   await user.click(filterNamed(filter));
   await user.click(await screen.findByRole('option', { name: option }));
+}
+
+function searchField(): HTMLElement {
+  return screen.getByRole('searchbox', { name: TRANSPORTS_COPY.search });
+}
+
+// Runs the timers due within `ms`, then lets what they started settle: a request, its answer, a render.
+async function wait(ms: number): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
 }
 
 function listedOptions(): (string | null)[] {
@@ -627,7 +669,7 @@ describe('TransportsPage', () => {
     renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
 
     expect(screen.getByRole('table', { busy: true })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent(TRANSPORTS_COPY.loading);
+    expect(screen.getByText(TRANSPORTS_COPY.loading)).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('rowheader')).not.toBeInTheDocument();
 
     answerList();
@@ -736,5 +778,220 @@ describe('TransportsPage', () => {
 
     expect(await screen.findByRole('rowheader', { name: FIRST.id })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  describe('search', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      // Testing Library lets React settle on a timer it advances under Jest's fake timers only.
+      vi.stubGlobal('jest', { advanceTimersByTime: vi.advanceTimersByTime });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    });
+
+    function setUpUser(delay = 0): UserEvent {
+      return userEvent.setup({ advanceTimers: vi.advanceTimersByTime, delay });
+    }
+
+    it('searches once the typing pauses', async () => {
+      const sentQueries = serveTransports(TRANSPORTS);
+      const user = setUpUser();
+      const { router } = renderWithProviders(<TransportsPage />, {
+        session: VIEWER_SESSION,
+        url: AppPath.Transports,
+      });
+      await wait(0);
+
+      await user.type(searchField(), SEARCH);
+      await wait(SEARCH_DEBOUNCE_MS - 1);
+      expect(sentQueries).toEqual([FIRST_PAGE_QUERY]);
+      expect(router.state.location.search).toBe('');
+
+      await wait(1);
+      expect(sentQueries).toEqual([FIRST_PAGE_QUERY, { ...FIRST_PAGE_QUERY, q: SEARCH }]);
+      expect(paramsOf(router.state.location)).toEqual({ q: SEARCH });
+      await waitFor(() => expect(rowIds()).toEqual([TRANSPORTS[1].id]));
+    });
+
+    it('asks once for a word typed in one go', async () => {
+      const sentQueries = serveTransports(TRANSPORTS);
+      // Every key comes before the pause would end: one word, one request.
+      const user = setUpUser(SEARCH_DEBOUNCE_MS / 2);
+      renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+      await wait(0);
+
+      await user.type(searchField(), SEARCH);
+      await wait(SEARCH_DEBOUNCE_MS);
+
+      expect(sentQueries).toEqual([FIRST_PAGE_QUERY, { ...FIRST_PAGE_QUERY, q: SEARCH }]);
+    });
+
+    it('searches at once on Enter', async () => {
+      const sentQueries = serveTransports(TRANSPORTS);
+      const user = setUpUser();
+      const { router } = renderWithProviders(<TransportsPage />, {
+        session: VIEWER_SESSION,
+        url: AppPath.Transports,
+      });
+      await wait(0);
+
+      await user.type(searchField(), `${SEARCH}{Enter}`);
+      await wait(0);
+      expect(paramsOf(router.state.location)).toEqual({ q: SEARCH });
+      expect(sentQueries).toEqual([FIRST_PAGE_QUERY, { ...FIRST_PAGE_QUERY, q: SEARCH }]);
+
+      await wait(SEARCH_DEBOUNCE_MS);
+      expect(sentQueries).toHaveLength(2);
+    });
+
+    it('removes the search with the clear button and with Escape', async () => {
+      serveTransports(TRANSPORTS);
+      const user = setUpUser();
+      const { router } = renderWithProviders(<TransportsPage />, {
+        session: VIEWER_SESSION,
+        url: SEARCH_URL,
+      });
+      await wait(0);
+
+      await user.click(screen.getByRole('button', { name: UI_COPY.clearSearch }));
+      await wait(0);
+      expect(searchField()).toHaveValue('');
+      expect(router.state.location.search).toBe('');
+
+      await user.type(searchField(), `${SEARCH}{Enter}`);
+      await wait(0);
+      expect(paramsOf(router.state.location)).toEqual({ q: SEARCH });
+
+      await user.keyboard('{Escape}');
+      await wait(0);
+      expect(searchField()).toHaveValue('');
+      expect(router.state.location.search).toBe('');
+    });
+
+    it('keeps a filter changed while the search waits', async () => {
+      const sentQueries = serveTransports(TRANSPORTS);
+      const user = setUpUser();
+      const { router } = renderWithProviders(<TransportsPage />, {
+        session: VIEWER_SESSION,
+        url: AppPath.Transports,
+      });
+      await wait(0);
+
+      await user.type(searchField(), SEARCH);
+      await chooseFilter(user, TRANSPORTS_COPY.statusFilter, STATUS_LABEL[TransportStatus.Start]);
+      await wait(SEARCH_DEBOUNCE_MS);
+
+      expect(paramsOf(router.state.location)).toEqual({ q: SEARCH, status: TransportStatus.Start });
+      expect(filterNamed(TRANSPORTS_COPY.statusFilter)).toHaveValue(
+        STATUS_LABEL[TransportStatus.Start],
+      );
+      expect(sentQueries.at(-1)).toEqual({
+        ...FIRST_PAGE_QUERY,
+        q: SEARCH,
+        status: TransportStatus.Start,
+      });
+    });
+
+    it('leaves the search in one step with Back, the field following', async () => {
+      serveTransports(TRANSPORTS);
+      const user = setUpUser();
+      const { router } = renderWithProviders(<TransportsPage />, {
+        session: VIEWER_SESSION,
+        url: AppPath.Transports,
+      });
+      await wait(0);
+      await user.type(searchField(), FIRST_NAME);
+      await wait(SEARCH_DEBOUNCE_MS);
+      await user.type(searchField(), ` ${SEARCH}`);
+      await wait(SEARCH_DEBOUNCE_MS);
+      expect(paramsOf(router.state.location)).toEqual({ q: FULL_NAME });
+
+      await act(() => router.navigate(-1));
+
+      expect(router.state.location.search).toBe('');
+      expect(searchField()).toHaveValue('');
+      expect(searchField()).toHaveFocus();
+    });
+
+    it('clears the search with Reset', async () => {
+      const sort = 'driver_name';
+      serveTransports(TRANSPORTS);
+      const user = setUpUser();
+      const { router } = renderWithProviders(<TransportsPage />, {
+        session: VIEWER_SESSION,
+        url: `${AppPath.Transports}?${toSearchParams({ q: SEARCH, status: TransportStatus.Start, sort })}`,
+      });
+      await wait(0);
+
+      await user.click(screen.getByRole('button', { name: TRANSPORTS_COPY.reset }));
+      await wait(0);
+
+      expect(paramsOf(router.state.location)).toEqual({ sort });
+      expect(searchField()).toHaveValue('');
+    });
+
+    it('reads the search of a shared link', async () => {
+      const sentQueries = serveTransports(TRANSPORTS);
+      renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION, url: SEARCH_URL });
+      await wait(0);
+
+      expect(searchField()).toHaveValue(SEARCH);
+      expect(sentQueries).toEqual([{ ...FIRST_PAGE_QUERY, q: SEARCH }]);
+      expect(rowIds()).toEqual([TRANSPORTS[1].id]);
+    });
+
+    it('keeps a space typed between two words', async () => {
+      serveTransports(TRANSPORTS);
+      const user = setUpUser();
+      const { router } = renderWithProviders(<TransportsPage />, {
+        session: VIEWER_SESSION,
+        url: AppPath.Transports,
+      });
+      await wait(0);
+
+      await user.type(searchField(), `${FIRST_NAME} `);
+      await wait(SEARCH_DEBOUNCE_MS);
+      expect(paramsOf(router.state.location)).toEqual({ q: FIRST_NAME });
+      expect(searchField()).toHaveValue(`${FIRST_NAME} `);
+
+      await user.type(searchField(), SEARCH);
+      await wait(SEARCH_DEBOUNCE_MS);
+      expect(searchField()).toHaveValue(FULL_NAME);
+      expect(paramsOf(router.state.location)).toEqual({ q: FULL_NAME });
+    });
+
+    it('announces how many transports match', async () => {
+      // The search's page waits for the test's go, so the count can be heard only once it is there.
+      let answerSearch = (): void => undefined;
+      const searchAnswered = new Promise<void>((resolve) => {
+        answerSearch = resolve;
+      });
+      serveTransports(TRANSPORTS);
+      server.use(
+        // Answers nothing, so the request goes on to the list above once let through.
+        mockHttp.get(TRANSPORTS_URL, async ({ request }) => {
+          if (new URL(request.url).searchParams.has('q')) {
+            await searchAnswered;
+          }
+        }),
+      );
+      const user = setUpUser();
+      renderWithProviders(<TransportsPage />, { session: VIEWER_SESSION });
+      await wait(0);
+      // A live region is announced when its content changes, so it is there, empty, beforehand.
+      const matchCount = screen.getByRole('status');
+      expect(matchCount).toBeEmptyDOMElement();
+
+      await user.type(searchField(), SEARCH);
+      await wait(SEARCH_DEBOUNCE_MS);
+      expect(matchCount).toBeEmptyDOMElement();
+
+      answerSearch();
+      await wait(0);
+      expect(matchCount).toHaveTextContent(TRANSPORTS_COPY.matches(1));
+    });
   });
 });

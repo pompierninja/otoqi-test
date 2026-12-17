@@ -9,10 +9,10 @@ import { listViewSearch } from './listViewSearch';
 import { parseListView } from './parseListView';
 
 const SHARED_VIEW: TransportListView = {
-  filters: { status: TransportStatus.AtRisk, country: Country.FR },
+  filters: { q: 'garcia', status: TransportStatus.AtRisk, country: Country.FR },
   sort: { key: 'driver_name', order: SortOrder.Descending },
 };
-const SHARED_SEARCH = 'status=atRisk&country=FR&sort=driver_name&order=desc';
+const SHARED_SEARCH = 'q=garcia&status=atRisk&country=FR&sort=driver_name&order=desc';
 
 describe('listViewSearch', () => {
   it('writes every value under the API names, in a fixed order', () => {
