@@ -327,6 +327,12 @@ SQL written by hand (Prisma models no generated column); the schema declares the
 expression Postgres reports (`prisma db pull --print`), so `prisma migrate diff` finds no drift and
 the seed never writes it. A new text field is a migration that changes the column's expression.
 
+On a million rows, a word few rows hold (`658`, a transport's id) reads the trigram index: its page
+and its total in 7 to 8 ms, against 60 to 80 ms for a sequential scan. A word most rows hold (`a`,
+a driver's name on 1 row in 11) needs no index for its page, which Postgres reads in schedule order
+until 51 rows match (under 1 ms); its total counts every match, 70 to 150 ms, the cost of a total
+that counts (§15).
+
 `id` closes each one because it breaks ties in the list's order. The other sort columns have no
 index: a page sorted by one of them reads and sorts every matching row (§15). None on
 `sessions.user_id` either (no request reads by user); it arrives with the feature that would (§15).
