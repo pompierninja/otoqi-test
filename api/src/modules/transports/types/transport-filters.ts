@@ -1,3 +1,5 @@
 import type { Transport } from '../../../generated/prisma/client.js';
 
-export type TransportFilters = Partial<Pick<Transport, 'status' | 'country'>>;
+export interface TransportFilters extends Partial<Pick<Transport, 'status' | 'country'>> {
+  q?: string;
+}

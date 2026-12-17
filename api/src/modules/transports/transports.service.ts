@@ -5,6 +5,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { TransportStatus } from '../../generated/prisma/enums.js';
 import type { TransportResponse } from './dto/transport.response.js';
+import { searchKeys } from './search-key.js';
 import { ENUM_ORDERS, TRANSPORT_SELECT } from './transports.constants.js';
 import type { TransportPageQuery } from './types/transport-page-query.js';
 
@@ -13,6 +14,7 @@ export class TransportsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list({
+    q,
     status,
     country,
     sort,
@@ -20,7 +22,14 @@ export class TransportsService {
     limit,
     after,
   }: TransportPageQuery): Promise<Page<TransportResponse>> {
-    const filters = { status, country };
+    const filters = {
+      status,
+      country,
+      AND:
+        q === undefined
+          ? undefined
+          : searchKeys(q).map((key) => ({ search_text: { contains: key } })),
+    };
     const [total, rows] = await this.prisma.$transaction(
       [
         this.prisma.transport.count({ where: filters }),
