@@ -27,7 +27,8 @@ before its block; this plan only adds the decisions the design leaves open.
 - Node 24 (`.nvmrc`), npm, `npm ci` in CI. Latest stable versions at install time, exact versions in
   the lockfile.
 - English everywhere: code, docs, commits, PRs, UI copy.
-- The README's Roadmap table shows each block's state: a block's pull request flips its own row to ✅.
+- The roadmap (`docs/roadmap.md`, in the README until block 14) shows each block's state: a
+  block's pull request flips its own row to ✅.
 - Every commit and pull request carries the Claude Code attribution trailers (`Co-Authored-By`, and
   the working session's link), so the history shows which work an agent did.
 - The contract's strings, verbatim: `Invalid credentials`, `Unauthorized`,
@@ -901,7 +902,7 @@ README's API section.
   word under three characters is slow, a §15 row says how slow and what would bound it. Commit
   `feat(db): search transports by a column postgres writes` (migration and schema) and
   `feat(transports): search the list by id, plate, place or driver`.
-- [ ] **Step 5:** README: `q` in the API table and the Pagination parameters table, one `curl`
+- [ ] **Step 5:** `docs/api.md`: `q` in the endpoint table and the list's parameters, one `curl`
   example; design §5.2 figures. Commit `docs: describe the search on the api`.
 
 ### Task 14.2: The search field
@@ -962,9 +963,12 @@ README's API section.
 
 ### Task 14.3: Join, pull request, merge (controller)
 
-- [ ] **Step 1:** Cherry-pick 14.2's commits onto `feat/14-search` after 14.1's; the README's
-  Roadmap row 14 (✅, the pull request) and "eighteen blocks"; lint, typecheck and tests of both
-  apps; push.
-- [ ] **Step 2:** `gh pr create` per the Execution protocol, one pull request for the block; CI
+- [ ] **Step 1:** Cherry-pick 14.2's commits onto `feat/14-search` after 14.1's; the roadmap's row
+  14 (✅, the pull request) and "eighteen blocks"; lint, typecheck and tests of both apps; push.
+- [ ] **Step 2 (the candidate's call during the block):** the README drawn, not told (design §10):
+  its diagrams kept with two sentences each, the API, the full stories, development and tests,
+  deployment, the structure and the roadmap moved to `docs/`, each page linked from it. Commit
+  `docs: keep the readme short and move the details to docs`.
+- [ ] **Step 3:** `gh pr create` per the Execution protocol, one pull request for the block; CI
   green (`api`, `web`, `flows`, `terraform`), no unresolved review thread; merge with "Rebase and
   merge".

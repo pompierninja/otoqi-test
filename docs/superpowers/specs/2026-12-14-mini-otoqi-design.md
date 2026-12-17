@@ -1106,23 +1106,29 @@ Demo day: `min_instances = 1`, back to 0 after. Teardown: `terraform destroy`.
 
 ## 10. Documentation
 
-`README.md`, short sections, exact commands to copy:
-1. **What it is**: first line, the API base URL `https://…/api/v1` and the web URL; the two test
-   accounts, with one note: a browser profile holds one signed-in user, so use a private window for
-   the second account.
-2. **Quick start**: Docker, `docker compose up --build`, the URL to open (Chrome or Firefox locally).
-3. **Development**: `nvm use`, `cp api/.env.example api/.env`, `docker compose up --build release`,
-   `npm ci && npm run start:dev` in `api/`, `npm ci && npm run dev` in `web/`.
-4. **API**: the endpoint table, a `curl` per endpoint (login, list with filters, admin update,
-   refresh with a cookie jar), the error body, the permission matrix, and the link to the OpenAPI
-   reference (`/api/docs`, local and public).
-5. **Tests**: one command per level.
-6. **Deploy**: first time (GCP project, state bucket, `terraform apply`, Netlify link), then every
-   time (push to `main`), rollback (`gcloud run services update-traffic` to the previous revision),
-   teardown.
-7. **Architecture and decisions**: the diagram, the trees' intent, the decisions of §13 condensed.
-8. **Out of scope**: §15 as is.
-9. **How AI was used**: what was delegated, reviewed, decided by hand.
+`README.md` is read in a few minutes, so it draws rather than tells: what it is, the API base
+URL `https://…/api/v1` and the web URL, the two test accounts (a browser profile holds one
+signed-in user, so a private window for the second), the app in a few lines, the diagrams
+(architecture, a request, authentication, paging, the data model) each with two sentences and a
+link to the full story, the stack, the quick start (Docker, `docker compose up --build`, Chrome or
+Firefox locally), an index of the pages below, and how AI was used: what was delegated, reviewed,
+decided by hand.
+
+The details live in `docs/`, one page per question a reader brings, each linked from the README,
+with exact commands to copy:
+1. `api.md`: the endpoint table, the list's parameters and headers, the search, the permission
+   matrix, the error body, a `curl` per endpoint (login, list with filters, search, admin update,
+   refresh with a cookie jar), and the link to the OpenAPI reference (`/api/docs`).
+2. `how-it-works.md`: a request, authentication, paging, the search and the data model, in full.
+3. `development.md`: `nvm use`, `cp api/.env.example api/.env`, `docker compose up --build release`,
+   `npm ci && npm run start:dev` in `api/`, `npm ci && npm run dev` in `web/`; changing the schema;
+   one command per test level; CI.
+4. `deployment.md`: first time (GCP project, state bucket, `terraform apply`, Netlify link), every
+   push to `main`, rollback (`gcloud run services update-traffic`), teardown.
+5. `project-structure.md`: the trees and their intent.
+6. `roadmap.md`: the blocks and their pull requests.
+
+The decisions (§13) and what is out of scope (§15) stay in this design, linked from the README.
 
 ```dotenv
 # api/.env.example
