@@ -1,9 +1,15 @@
-/* A toolbar: both filters share a line, and Reset follows them when there is room. */
+/* A toolbar: the search and both filters share a line, and Reset follows them when there is room. */
 .bar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
+}
+
+/* Wider than a filter: a name or a place reads whole in it. */
+.search {
+  flex: 1 1 14rem;
+  max-inline-size: 20rem;
 }
 
 .filter {

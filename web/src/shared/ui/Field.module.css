@@ -28,6 +28,27 @@
   inset-inline-start: var(--space-4);
 }
 
+/* A button over the control's end padding: the combobox's caret, the search's clear. */
+.endButton {
+  composes: adornment;
+  inset-inline-end: var(--space-2);
+  display: grid;
+  place-items: center;
+  inline-size: var(--trigger-size);
+  block-size: var(--trigger-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--input-radius);
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: background-color var(--duration-fast);
+}
+
+.endButton[data-hovered] {
+  background: var(--grey-50);
+}
+
 /* The bordered box that TextField and ComboBox compose. */
 .box {
   width: 100%;

@@ -20,3 +20,6 @@ export enum CopyState {
 
 // Long enough to read the check, short enough that a second copy starts from rest.
 export const COPY_FEEDBACK_MS = 1_500;
+
+// A pause in the typing, not the gap between two keys: one search per pause, never one per key.
+export const SEARCH_DEBOUNCE_MS = 300;

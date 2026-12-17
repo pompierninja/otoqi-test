@@ -1,0 +1,36 @@
+/* TextField's label, box and leading icon, with a button that clears the search. */
+.field {
+  composes: field from './Field.module.css';
+}
+
+.label {
+  composes: label from './Field.module.css';
+}
+
+.control {
+  composes: control from './Field.module.css';
+}
+
+.icon {
+  composes: icon from './Field.module.css';
+}
+
+.input {
+  composes: box from './Field.module.css';
+  padding-inline-end: var(--adorned-padding);
+  text-overflow: ellipsis;
+}
+
+/* The browser's own clear button would stand beside ours. */
+.input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.clear {
+  composes: endButton from './Field.module.css';
+}
+
+/* Nothing to clear: the button keeps its place, so the text never moves under it. */
+.field[data-empty] .clear {
+  visibility: hidden;
+}

@@ -7,10 +7,10 @@ import { TransportStatus } from '../types/transportStatus';
 import { parseListView } from './parseListView';
 
 const SHARED_VIEW: TransportListView = {
-  filters: { status: TransportStatus.AtRisk, country: Country.FR },
+  filters: { q: 'garcia', status: TransportStatus.AtRisk, country: Country.FR },
   sort: { key: 'driver_name', order: SortOrder.Descending },
 };
-const SHARED_SEARCH = 'status=atRisk&country=FR&sort=driver_name&order=desc';
+const SHARED_SEARCH = 'q=garcia&status=atRisk&country=FR&sort=driver_name&order=desc';
 const DEFAULT_VIEW: TransportListView = { filters: {}, sort: DEFAULT_SORT };
 
 describe('parseListView', () => {
@@ -27,7 +27,9 @@ describe('parseListView', () => {
     ['an unknown country', 'country=UK'],
     ['a field that does not sort', 'sort=password'],
     ['an unknown order', 'order=up'],
-    ['empty values', 'status=&country=&sort=&order='],
+    ['a search without a letter or digit', 'q=%25'],
+    ['a blank search', 'q=%20%20'],
+    ['empty values', 'q=&status=&country=&sort=&order='],
     ['an unknown parameter', 'cursor=abc'],
   ])('falls back to the defaults for %s', (_case, search) => {
     expect(parseListView(new URLSearchParams(search))).toEqual(DEFAULT_VIEW);

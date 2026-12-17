@@ -5,6 +5,14 @@ export const TRANSPORTS_COPY = {
   title: 'Transports',
   description: (seconds: number) =>
     `Refreshed every ${seconds} seconds. Times are in your time zone.`,
+  search: 'Search',
+  searchPlaceholder: 'ID, plate, driver or place',
+  matches: (count: number) => {
+    if (count === 0) {
+      return 'No transports match.';
+    }
+    return count === 1 ? '1 transport matches.' : `${count} transports match.`;
+  },
   statusFilter: 'Status',
   countryFilter: 'Country',
   all: 'All',

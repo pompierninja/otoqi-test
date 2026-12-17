@@ -24,25 +24,9 @@
   text-overflow: ellipsis;
 }
 
-/* Over the input's end padding; the input keeps the focus when it is pressed. */
+/* The input keeps the focus when it is pressed. */
 .trigger {
-  composes: adornment from './Field.module.css';
-  inset-inline-end: var(--space-2);
-  display: grid;
-  place-items: center;
-  inline-size: var(--trigger-size);
-  block-size: var(--trigger-size);
-  padding: 0;
-  border: none;
-  border-radius: var(--input-radius);
-  background: none;
-  pointer-events: auto;
-  cursor: pointer;
-  transition: background-color var(--duration-fast);
-}
-
-.trigger[data-hovered] {
-  background: var(--grey-50);
+  composes: endButton from './Field.module.css';
 }
 
 .popover {
