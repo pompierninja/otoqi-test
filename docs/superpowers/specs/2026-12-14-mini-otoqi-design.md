@@ -21,8 +21,8 @@ alternative it beat and its cost (§13).
 - `docker compose up --build` runs the whole stack with the two test accounts.
 - Delivered in small blocks, each reviewable and green on its own (§11).
 
-**Non-goals**: signup, password reset, search, i18n, push updates, dark mode, an admin UI; and
-everything in §15.
+**Non-goals**: signup, password reset, i18n, push updates, dark mode, an admin UI; and everything
+in §15.
 
 **Anti-goals** (failure even if it works): a mechanism for a case this demo will not meet; a class,
 file, folder or package with one speculative consumer; a wrapper that only forwards; a dependency for
@@ -236,12 +236,13 @@ api/
 │       │   └── guards/permissions.guard.ts
 │       └── transports/
 │           ├── transports.module.ts
-│           ├── transports.constants.ts     TRANSPORTS_ROUTE, TRANSPORT_ID_PARAM, TRANSPORT_SELECT, SORT_FIELDS, DEFAULT_SORT, ENUM_ORDERS
+│           ├── transports.constants.ts     TRANSPORTS_ROUTE, TRANSPORT_ID_PARAM, TRANSPORT_SELECT, SORT_FIELDS, DEFAULT_SORT, ENUM_ORDERS, SEARCH_MAX_LENGTH
 │           ├── transports.controller.ts    the list, its cursor and its headers; the status update
 │           ├── transports.service.ts       a page and its total in one snapshot; the status update
 │           ├── sort-value.ts               isSortValue(): which value a cursor may carry for each sort
+│           ├── search-key.ts               searchKeys(): a search's words, each written as search_text holds the text
 │           ├── dto/
-│           │   ├── list-transports.query.ts  extends PageQuery: status, country, sort
+│           │   ├── list-transports.query.ts  extends PageQuery: q, status, country, sort
 │           │   ├── transport.response.ts
 │           │   └── update-transport-status.dto.ts
 │           └── types/                      one per file: TransportField, TransportFilters, TransportPageQuery
@@ -286,6 +287,8 @@ model Transport {
   status        TransportStatus
   scheduled_at  DateTime        @db.Timestamptz
   country       Country
+  /// Written by Postgres from the text fields, never by the API (D20)
+  search_text   String          @default(dbgenerated("…"))
   @@map("transports")
 }
 
@@ -310,6 +313,19 @@ model Session {
 | `transports (scheduled_at, id)` | the list in its default order, both ways: a page starts at its cursor, not at the table's start |
 | `transports (status, scheduled_at, id)` | the same under a status filter |
 | `transports (country, scheduled_at, id)` | the same under a country filter; with both filters, one index, the other filter read on its rows |
+| `transports (search_text)` GIN `gin_trgm_ops` | the search, page and total: a word found anywhere in the text, which a B-tree cannot serve |
+
+**The search column.** `search_text` is a stored generated column: Postgres writes it from the
+five text fields (`id`, `vehicle_plate`, `from_location`, `to_location`, `driver_name`; never the
+date, the status or the country), each through one SQL function, `search_key(text)`, joined by
+spaces. `search_key` decomposes the text (`normalize(…, NFD)`), keeps letters and digits
+(`[[:alnum:]]`, so accents and separators go) and lowers the case: `Carlos García` is `carlosgarcia`,
+`VX-658-CS` is `vx658cs`. The API writes a search's words by the same rule, in `searchKeys()`, and
+each word must appear in the column. The space between fields is a character no word can hold, so a
+word never spans two fields. The migration, `pg_trgm`, the function, the column and its index, is
+SQL written by hand (Prisma models no generated column); the schema declares the column with the
+expression Postgres reports (`prisma db pull --print`), so `prisma migrate diff` finds no drift and
+the seed never writes it. A new text field is a migration that changes the column's expression.
 
 `id` closes each one because it breaks ties in the list's order. The other sort columns have no
 index: a page sorted by one of them reads and sorts every matching row (§15). None on
@@ -435,12 +451,16 @@ response carries `Cache-Control: no-store`.
 | `POST /auth/login` | public, throttled | 200 `{token, role, expires_in, permissions}` + cookie · 400 · 401 `Invalid credentials` · 429 |
 | `POST /auth/refresh` | refresh cookie | 200 same body + rotated cookie · 401 |
 | `POST /auth/logout` | refresh cookie | 204 |
-| `GET /transports?status=&country=&sort=&order=&limit=&cursor=` | `transports:read` | 200 `Transport[]`, one page, with `X-Total-Count` and `Link` · 400 · 401 · 403 |
+| `GET /transports?q=&status=&country=&sort=&order=&limit=&cursor=` | `transports:read` | 200 `Transport[]`, one page, with `X-Total-Count` and `Link` · 400 · 401 · 403 |
 | `PATCH /transports/:id` | `transports:update-status`, body exactly `{status}` | 200 `Transport` · 400 · 401 · 403 · 404 `Transport not found` |
 
 - `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })`: an unknown
   field or query parameter is a 400, never dropped silently.
 - The list answers one page, keyset-paged (D12). Its parameters are all optional and combinable:
+  - `q`: a search, a filter like the others (D20). Trimmed; at most `SEARCH_MAX_LENGTH` (64)
+    characters and at least one letter or digit, or 400. Its words, split on spaces, must each
+    appear in the transport's text fields, in any order, accents, case and separators aside:
+    `garcia`, `vx658`, `muller schwabing`;
   - `status`, `country`: the brief's filters;
   - `sort`: one of the eight fields (`SORT_FIELDS`), default `scheduled_at`; `order`: `asc` or
     `desc`, default `asc`. `id` breaks ties, in the same direction. Text sorts by the database's
@@ -491,6 +511,7 @@ response carries `Cache-Control: no-store`.
 | `PageQuery` | `ListTransportsQuery` extends it: `order`, `limit` and `cursor`, validated and documented once |
 | `parseCursor(cursor, isSortValue)`, `setPageHeaders(response, request, page, sort)` | the list's controller: the cursor in and the two headers out, one line each |
 | `rowsAfter(position, sort, order, enumOrder?)` | the list's query: the keyset condition, plugged into the `where` Prisma types |
+| `searchKeys(q): string[]` | the list's query: one `contains` on `search_text` per word, in the `where` the page and the total share |
 | `databaseUrl(env): string` | `PrismaService` and `prisma.config.ts` (the CLI): the URL built once, credentials encoded, a socket host as `?host=` |
 | `request.user` typed by module augmentation | written by `AuthGuard`, read by `PermissionsGuard`, no casts |
 | `configureApp(app)` | `main.ts` and the e2e setup: the tests run the real app |
@@ -584,8 +605,8 @@ Screens:
   links to the list, shows the total in the title's light display size and the at-risk count
   beside its badge, a row that links to the list filtered by it. While the counts load, a bar
   holds each figure's place; when they fail, an `Alert` says so and both links stay.
-- **Transports**: top bar; title with the total (`X-Total-Count`); filter bar (status, country,
-  reset); the table with the brief's columns: Transport ID, Vehicle plate, Departure, Destination
+- **Transports**: top bar; title with the total (`X-Total-Count`); filter bar (search, status,
+  country, reset); the table with the brief's columns: Transport ID, Vehicle plate, Departure, Destination
   (two columns, as in the brief's mock-up), Driver (after the driver's avatar), Status, Scheduled
   (date, time and zone in the viewer's time zone, formatted with `APP_LOCALE = 'en-GB'` so the
   zone reads `CEST`), Country (after its flag, the filter's own `CountryFlag`). Sticky header,
@@ -644,7 +665,7 @@ web/
     │   │   ├── types/                      Role, Permission (contract mirrors), Session, Credentials, SignOutReason, LoginFailure
     │   │   └── components/                 LoginPage, AccountControls (the avatar, the role, Log out)
     │   └── transports/
-    │       ├── transports.constants.ts     APP_LOCALE, REFETCH_INTERVAL_MS, STATUS_TONE, DEFAULT_SORT, AT_RISK_FILTERS
+    │       ├── transports.constants.ts     APP_LOCALE, REFETCH_INTERVAL_MS, STATUS_TONE, DEFAULT_SORT, AT_RISK_FILTERS, SEARCH_MAX_LENGTH, SEARCHABLE
     │       ├── transports.copy.ts
     │       ├── api/
     │       │   ├── transportsApi.ts        list answers a Page<Transport>, through readPage; count, its total
@@ -652,11 +673,12 @@ web/
     │       ├── hooks/
     │       │   ├── useTransports.ts
     │       │   ├── useTransportCounts.ts   the total and the at-risk count, two one-row queries
-    │       │   ├── useTransportsSearch.ts  the filters and the sort, in the URL
+    │       │   ├── useTransportsSearch.ts  the search, the filters and the sort, in the URL
     │       │   └── useUpdateTransportStatus.ts
     │       ├── helpers/
     │       │   ├── formatScheduledAt.ts    its Intl instance built once
     │       │   ├── countryName.ts          its Intl instance built once
+    │       │   ├── searchTerm.ts           a search as the API takes it, or none: trimmed, a letter or digit, not too long
     │       │   ├── parseListView.ts        the URL read back as filters and sort, each checked
     │       │   ├── listViewSearch.ts       filters and sort as URL parameters, defaults left out
     │       │   └── toSearchParams.ts       the defined values as parameters: the API call and the URL
@@ -675,7 +697,7 @@ web/
     │   ├── helpers/initials.ts             an avatar's two letters
     │   ├── hooks/useCopyToClipboard.ts     the copy button's write and its feedback
     │   ├── hooks/useAfter.ts               whether a delay has passed since mount: a wait shown once felt
-    │   ├── ui/                             Button, Field, TextField, ComboBox, ComboBoxItem, Wordmark, Alert, Spinner, EmptyState, SkeletonRows, Avatar, CopyableText, VisuallyHidden
+    │   ├── ui/                             Button, Field, TextField, SearchField, ComboBox, ComboBoxItem, Wordmark, Alert, Spinner, EmptyState, SkeletonRows, Avatar, CopyableText, VisuallyHidden
     │   ├── types/                          one per file: the shared components' props, ApiResponse, ErrorBody
     │   └── styles/                         tokens.css, base.css
     └── test/                               Vitest setup, MSW server, renderWithProviders() and its memory router
@@ -747,15 +769,34 @@ web/
 - Filters, sort and pages are the API's (§5.5); the page never sorts or slices rows itself. Two
   comboboxes set `status` and `country` (§6.5; "All" leaves the parameter out), a column header sets
   `sort` and `order` (`aria-sort` on it), and the query →
-  `transportKeys.list({ status, country, sort, order, cursor })` → `GET /api/v1/transports?…`.
-  A new filter or sort starts again from the first page.
+  `transportKeys.list({ q, status, country, sort, order, cursor })` → `GET /api/v1/transports?…`.
+  A new search, filter or sort starts again from the first page.
+- Search (D20), first in the filter bar: a `SearchField` ("Search", "ID, plate, driver or place")
+  that searches as you type.
+  - The field keeps what is typed and writes it to the URL once the typing pauses for
+    `SEARCH_DEBOUNCE_MS` (300 ms): one request per pause, never one per key. Enter, Escape and the
+    clear button write it at once.
+  - The wait is an effect on the typed text and the URL's search; the write goes through
+    `useEffectEvent`, so it reads the view of the moment: a filter changed during the wait is never
+    overwritten by a search started on the view before.
+  - What is written is `searchTerm(text)`, the API's own rule, so the URL never holds a search the
+    API would refuse; text without a letter or digit is no search.
+  - A search that starts (none in the URL) pushes a history entry, the ones after it replace it:
+    Back leaves the search in one step, never letter by letter. A search equal to the URL's writes
+    nothing.
+  - The field follows the URL when it changes to a search the field does not already say (Reset,
+    Back, a shared link), React's own way to adjust state when a prop changes, with no remount that
+    would drop the focus; its own write leaves it alone, so a space typed between two words stays.
+  - While the next page loads, the one before stays, dimmed (`keepPreviousData`). Once a search's
+    page arrives, a visually hidden `role="status"`, rendered empty beforehand, says how many
+    transports match, since the list changes under a screen reader's user as they type.
 - The view is the URL: `/transports?status=atRisk&country=FR&sort=driver_name&order=desc` restores
   exactly that list, under the API's own names and values, so the address reads like the API call.
   `useTransportsSearch` owns it on `useSearchParams`: `parseListView` reads each value against its
   enum or the sort keys, an unknown or invalid one falling back to its default (never a 400), and
   `listViewSearch` writes the parameters in a fixed order, each default left out: the plain list
   is `/transports`. A filter or sort change pushes a history entry, so Back returns to the view
-  before; Reset clears the filters' parameters and keeps the sort.
+  before; Reset clears the search and the filters and keeps the sort.
 - The page is not in the URL: a keyset cursor leads forward only and is no link to share.
   `useCursorStack` keeps the pages visited in memory for the view in the URL, so any other view,
   reached by a filter, the sort or Back, starts at its first page and never sends a cursor of
@@ -794,7 +835,9 @@ web/
 | `useLogin()`, `useLogout()` | `LoginPage`, the top bar's "Log out" |
 | `useCan(permission): boolean` | the row's status cell: `StatusSelect` or `StatusBadge`, no role named |
 | `transportKeys.all`, `.list(query)`, `.count(filters)` | `useTransports` reads `list`, `useTransportCounts` `count`, the mutation invalidates `all` |
-| `useTransportsSearch()` → `{ filters, sort, setFilters, setSort }` | `TransportsPage` |
+| `useTransportsSearch()` → `{ filters, sort, viewKey, setFilters, setSearch, setSort }` | `TransportsPage` |
+| `searchTerm(text)` | `parseListView`; the filter bar's search |
+| `SearchField` | the filter bar's search |
 | `parseListView(search)`, `listViewSearch(view)` | `useTransportsSearch`; the home tile's at-risk link |
 | `toSearchParams(query)` | `transportsApi`, `listViewSearch` |
 | `authorizedFetch<T>(path, init?)` → `{ body, headers }` | `transportsApi.list` (reads the headers), `transportsApi.updateStatus` |
@@ -1120,6 +1163,7 @@ PORT=3000
 | 11 | Infrastructure | Terraform, `terraform fmt` and `validate` in CI, `netlify.toml` |
 | 12 | Delivery | the gated `deploy` job, first deploy checked with both accounts, README completed (AI usage) |
 | 13 | Routes | React Router, the session's layouts and `next`, the home page and its counts, the list's view in the URL, the flows on the routes (D17) |
+| 14 | Search | the search column and its index, `q` on the list, the search field as you type (D20) |
 
 ## 12. Decisions taken
 
@@ -1300,6 +1344,29 @@ every few months stays a small pull request. Countries become a reference table 
 a market without a release or a country carries data of its own (§15); statuses and roles stay
 enums, since a new one needs code anyway (its badge, its line in the permission matrix).
 
+**D20. Search: one `q`, a filter over a column Postgres writes, searched as you type.** Ops look for
+one transport with what they have in hand: an ID pasted from a message, part of a plate read on a
+car, a driver's or a place's name. One box and one parameter take any of them, and the search is a
+filter: it combines with the others, the sort and the cursor, and the total, the `Link`, the URL,
+Reset and the empty state work unchanged. Accents and separators make the difference between a
+search that finds and one that does not (`garcia` for `García`, `vx658` for `VX-658-CS`), and
+Prisma can call no SQL function in a `where`, so Postgres writes the text once as the search reads
+it, in a generated column, and the API writes the words by the same rule: one trigram index serves
+every word, anywhere in the text. The web app searches once the typing pauses, which spares the
+API a request per key and the browser a history write per key (browsers throttle fast history
+writes). Beat: two parameters, `id=` and `vehicle_plate=` (two boxes for one value in hand, and a
+third for the driver); `ILIKE` on each field (Prisma's `contains` leaves `%` and `_` live, checked
+on Prisma 7.10: `q=_` answered all 230 rows; and no accents or separators aside); `unaccent` (not
+immutable, so no generated column or index without a wrapper function of our own); Postgres
+full-text search (it reads words and stems them, so `658` never finds `VX-658-CS`); a column the
+API writes (every future write path must remember it; Postgres cannot forget); a search endpoint
+ranked by relevance (a second list with its own paging, its order fighting the keyset's); a search
+on Enter only (simpler, but the list then lags what the box says until Enter). Cost: SQL written by
+hand in the migration and the column's expression copied into the schema; the rule lives twice,
+in SQL and in TypeScript, held equal by the e2e tests; a new text field changes the column's
+expression; matching folds what Unicode decomposes, so `ß` is not `ss` and a typo finds nothing
+(§15).
+
 ## 14. Edge cases
 
 The only list; each one is tested.
@@ -1324,6 +1391,16 @@ The only list; each one is tested.
   the request's `Host`; a limit outside 1 to 100, an unknown sort or order → 400; a malformed,
   forged, cut or other sort's cursor → `400 Invalid cursor`; in the web app, a later page whose
   rows have all left the filter shows an empty state with Previous.
+- **Search**: a fragment of an id, a plate, a place or a driver's name finds its transports,
+  accents, case and separators aside (`garcia`, `García`, `vx658`, `658-CS`, `trp-001`); several
+  words match in any order, each anywhere; a word never spans two fields (`csbilbao`); combined
+  with a filter, a sort and the pages, the `Link` keeping `q`; a blank `q`, one without a letter or
+  digit (`%`, `_`, `-`), one longer than 64 characters or a repeated `q` → 400; no match → `200 []`,
+  a zero total and no `Link`; `search_text` is in no response. In the web app: nothing is asked
+  before the typing pauses, one request for a word typed in one go, Enter at once; Escape and the
+  clear button remove the search; Reset clears it; a filter changed during the wait is kept; Back
+  leaves the search in one step and the field follows; a space typed between two words stays; the
+  count of matches is announced.
 - **Update**: unknown id → 404; an invalid status or an extra field → 400; the row updates in the
   list without a reload.
 - **Data**: a redeploy keeps an admin's status change.
@@ -1332,8 +1409,9 @@ The only list; each one is tested.
   drops) goes home; `/login` opened signed in goes home, and so do `/` and an unknown path; a reload
   never shows the login page to a signed-in user; logout lands on `/login` with no page to return
   to, while an ended session keeps it.
-- **List URL**: an invalid value in the URL reads as its default, never as a 400; a default never
-  appears in it; Back after a filter or sort change returns to the view before, at its first page.
+- **List URL**: an invalid value in the URL reads as its default, never as a 400, a search the API
+  would refuse included; a default never appears in it; Back after a filter or sort change returns
+  to the view before, at its first page.
 
 ## 15. Out of scope
 
@@ -1356,7 +1434,7 @@ Named on purpose; the README links here.
 | A base image pinned by digest | rebuilds should pick up Node's patches without a bot to move the pin | digest pins kept current by Renovate |
 | Indexes for the other sort columns | ops read the list by schedule, which is indexed; a page sorted by another column reads and sorts every matching row: instant at 230, 90 ms on a million | an index `(column, id)` per sort the web app offers, and one per filter with it |
 | A total that does not count | the count reads every matching row: instant at 230, 59 ms for 250,000 of a million | the planner's estimate, or "more than N" past a cap |
-| Search by plate or id | the brief asks for the status and country filters only; ops look for one transport, they do not page to it | a `q` parameter combined with the filters and the cursor: an id read by its primary key, a plate by `ILIKE` on a `pg_trgm` index, which finds any fragment in either case |
+| A search that forgives | the search folds accents, case and separators (D20); a typo, a transliteration (`ss` for `ß`) or a word cut differently finds nothing | `pg_trgm`'s similarity on the same column and index, the closest first, once ops miss transports they know exist |
 | Push updates | a 30 s refetch suits a demo | server-sent events |
 | Concurrent admin edits | the last write wins | a version column, `If-Match`, 412 |
 | Other services verifying tokens | one service | asymmetric keys and a JWKS endpoint |

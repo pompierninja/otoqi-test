@@ -841,3 +841,130 @@ Module); modify `transportsApi.ts` (`count`), `transportKeys.ts` (`count`).
   `test(web): follow the routes in the browser flows`.
 - [ ] **Step 2:** Design (§6, §7, §11, D13, D17, §14), this block, the README's app section and
   Roadmap row. Commit `docs: describe the routes`.
+
+## Block 14: Search (`feat/14-search`)
+
+Added after block 13: ops find a transport by its ID, plate, places or driver. Design §5.2 (the
+search column), §5.5 (`q`), §6.4 (the field), D20 and §14 are the contract. One pull request; its
+two tasks touch disjoint files (`api/`, `web/`), so each runs in its own worktree and the controller
+joins them on `feat/14-search` before opening the pull request.
+
+### Task 14.1: The search on the API
+
+**Files:** Create `api/prisma/migrations/<timestamp>_search_transports/migration.sql`,
+`api/src/modules/transports/search-key.ts` (+ spec); modify `api/prisma/schema.prisma`,
+`transports.constants.ts`, `dto/list-transports.query.ts`, `types/transport-filters.ts`,
+`transports.service.ts`, `api/test/transports.e2e-spec.ts`, `api/test/openapi.e2e-spec.ts`; the
+README's API section.
+
+**Interfaces:**
+- SQL `search_key(text) RETURNS text`, `LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE`:
+  `lower(regexp_replace(normalize($1, NFD), '[^[:alnum:]]+', '', 'g'))`. Every function it calls is
+  immutable (`concat_ws` is not, hence `||`).
+- Column `search_text text NOT NULL GENERATED ALWAYS AS (search_key(id) || ' ' ||
+  search_key(vehicle_plate) || ' ' || search_key(from_location) || ' ' || search_key(to_location)
+  || ' ' || search_key(driver_name)) STORED`; index `GIN (search_text gin_trgm_ops)`; the
+  migration starts with `CREATE EXTENSION IF NOT EXISTS pg_trgm`.
+- Schema: `search_text String @default(dbgenerated("<the expression prisma db pull --print
+  reports>"))` and `@@index([search_text(ops: raw("gin_trgm_ops"))], type: Gin)`.
+- `SEARCH_MAX_LENGTH = 64` in `transports.constants.ts`.
+- `ListTransportsQuery.q?: string`: trimmed (`@Transform`, strings only), `@IsString`,
+  `@MaxLength(SEARCH_MAX_LENGTH)`, `@Matches` a letter or digit (`/[\p{L}\p{N}]/u`); documented with
+  its `maxLength`.
+- `searchKeys(q: string): string[]` in `search-key.ts`: `q` split on white space, each word
+  `normalize('NFD')`, stripped of all but `\p{L}\p{N}`, lower-cased; empty words dropped. The twin of
+  `search_key`.
+- `TransportFilters` gains `q?: string`; the service's `where`, shared by the count and the page,
+  gains `AND: searchKeys(q).map((key) => ({ search_text: { contains: key } }))` when `q` is set.
+
+- [ ] **Step 1: Failing tests.** `search-key.spec.ts`: `Carlos García` → `['carlos', 'garcia']`;
+  ` VX-658-cs ` → `['vx658cs']`; `muller  SCHWABING` → `['muller', 'schwabing']`; `- %` → `[]`. In
+  `transports.e2e-spec.ts`, every expectation drawn from the seed's rows, never counted by hand:
+  `finds a transport by a fragment of its id or plate, separators and case aside` (`trp-001`,
+  `vx658`, `658-CS`); `finds transports by a driver or a place, accents aside` (`garcia` and
+  `García` answer the same rows, each holding `garcia` once folded; `hauptbahnhof`); `matches every
+  word, in any order` (`muller schwabing`); `never matches a word across two fields` (`csbilbao`:
+  `200 []`, total 0, no `Link`); `combines the search with a filter, a sort and the pages` (the
+  `Link` keeps `q`; every page's rows match); `rejects a blank, a sign-only, an over-long or a
+  repeated q with 400` (`q=`, `q=%20`, `q=%25`, `q=_`, `q=-`, 65 characters, `q=a&q=b`);
+  `keeps search_text out of every response`. In `openapi.e2e-spec.ts`: `q` with its `maxLength`.
+- [ ] **Step 2:** FAIL.
+- [ ] **Step 3:** Write the migration by hand (`npx prisma migrate dev --create-only` against a
+  scratch database, never the compose one, then the SQL above). Apply it, copy the expression from
+  `npx prisma db pull --print` into the schema, and check `npx prisma migrate diff
+  --from-config-datasource --to-schema prisma/schema.prisma --script` prints an empty migration:
+  declared without the expression, Prisma wants to drop a default. Then the DTO, `searchKeys`, the
+  service. The seed is unchanged and never writes the column.
+- [ ] **Step 4:** PASS, with lint and typecheck. `EXPLAIN (ANALYZE)` on a million rows (built in a
+  scratch database with `generate_series`, the indexes in place): the first page and the total of
+  `q=658` and of `q=a`, through the trigram index or not; the figures go into design §5.2, and if a
+  word under three characters is slow, a §15 row says how slow and what would bound it. Commit
+  `feat(db): search transports by a column postgres writes` (migration and schema) and
+  `feat(transports): search the list by id, plate, place or driver`.
+- [ ] **Step 5:** README: `q` in the API table and the Pagination parameters table, one `curl`
+  example; design §5.2 figures. Commit `docs: describe the search on the api`.
+
+### Task 14.2: The search field
+
+**Files:** Create `web/src/shared/ui/SearchField.tsx` (+ CSS Module),
+`web/src/shared/types/searchFieldProps.ts`, `web/src/features/transports/helpers/searchTerm.ts`
+(+ test); modify `web/src/shared/ui/ui.constants.ts` (`SEARCH_DEBOUNCE_MS = 300`),
+`features/transports/transports.constants.ts` (`SEARCH_MAX_LENGTH = 64`, `SEARCHABLE =
+/[\p{L}\p{N}]/u`, the API's mirrors, D1), `transports.copy.ts`, `types/transportFilters.ts`,
+`types/filterBarProps.ts`, `helpers/parseListView.ts`, `helpers/listViewSearch.ts`,
+`helpers/isFiltered.ts` (their tests), `hooks/useTransportsSearch.ts`,
+`components/FilterBar.tsx` (+ CSS Module), `components/TransportsPage.tsx`,
+`components/TransportsPage.test.tsx`; the README's app section.
+
+**Interfaces:**
+- `TransportFilters` gains `q?: string`, so `TransportQuery`, `toSearchParams`, `transportKeys` and
+  the API call carry it with no change of their own.
+- `searchTerm(text: string | null | undefined): string | undefined`: trimmed, or `undefined` when
+  blank, without a letter or digit (`SEARCHABLE`) or longer than `SEARCH_MAX_LENGTH`.
+- `parseListView` reads `q` through `searchTerm`; `listViewSearch` writes it first (`q`, `status`,
+  `country`, `sort`, `order`); `isFiltered` counts it.
+- `useTransportsSearch()` gains `setSearch(q: string | undefined): void`: nothing when `q` equals
+  the URL's; else the view with that search, with `{ replace: true }` when the URL already holds
+  one.
+- `SearchField({ label, placeholder, value, onSearch, maxLength })`, `value: string` the search in
+  force, `onSearch: (text: string) => void`: React Aria's `SearchField`, `Input` and clear `Button`
+  in `TextField`'s look (a `MagnifyingGlass` icon, the clear button at the end). The typed text is
+  its own state, set to `value` while rendering when `value` changes and `text.trim() !== value`.
+  An effect on `[text, value]` starts a `SEARCH_DEBOUNCE_MS` timer when `text.trim() !== value`
+  and calls `onSearch(text)` through `useEffectEvent`; Enter (`onSubmit`), the clear button and
+  Escape (`onClear`) call it at once. The input carries `maxLength`, `enterKeyHint="search"`,
+  `autoComplete="off"`, `spellCheck={false}`.
+- `FilterBar`'s root is a `<search>` element; the field comes first, `onSearch` passing
+  `searchTerm(text)` to its new prop `onSearch: (q: string | undefined) => void`, which
+  `TransportsPage` wires to `setSearch`. Reset still sends `{}`.
+- `TransportsPage`: a visually hidden `role="status"`, rendered empty, says
+  `TRANSPORTS_COPY.matches(total)` once the page of a search has arrived (not placeholder data):
+  `1 transport matches.`, `12 transports match.`, `No transports match.`.
+- Copy: `search: 'Search'`, `searchPlaceholder: 'ID, plate, driver or place'`, `matches`.
+
+- [ ] **Step 1: Failing tests.** `searchTerm.test.ts`: ` garcia ` → `garcia`; `''`, `'   '`,
+  `'%'`, `'-'`, 65 characters, `null` → `undefined`. `parseListView`, `listViewSearch`,
+  `isFiltered`: `q` read, written first, counted; an invalid `q` reads as none. In
+  `TransportsPage.test.tsx`, with fake timers driving `userEvent`: `searches once the typing
+  pauses` (no request with `q` before 300 ms, then one, `?q=munich` in the URL); `asks once for a
+  word typed in one go`; `searches at once on Enter`; `removes the search with the clear button and
+  with Escape`; `keeps a filter changed while the search waits`; `leaves the search in one step
+  with Back, the field following`; `clears the search with Reset`; `reads the search of a shared
+  link` (`?q=garcia`: the field says it, the request carries it); `keeps a space typed between two
+  words`; `announces how many transports match`.
+- [ ] **Step 2:** FAIL.
+- [ ] **Step 3:** Implement. No Playwright flow is added (the two flows stay the happy path and the
+  critical one).
+- [ ] **Step 4:** PASS, with lint, typecheck and build. Commit
+  `feat(web): search the transports as you type`.
+- [ ] **Step 5:** README: the app section's **Search** bullet (what it finds, as you type, Back,
+  shared links). Commit `docs: describe the search field`.
+
+### Task 14.3: Join, pull request, merge (controller)
+
+- [ ] **Step 1:** Cherry-pick 14.2's commits onto `feat/14-search` after 14.1's; the README's
+  Roadmap row 14 (✅, the pull request) and "eighteen blocks"; lint, typecheck and tests of both
+  apps; push.
+- [ ] **Step 2:** `gh pr create` per the Execution protocol, one pull request for the block; CI
+  green (`api`, `web`, `flows`, `terraform`), no unresolved review thread; merge with "Rebase and
+  merge".
