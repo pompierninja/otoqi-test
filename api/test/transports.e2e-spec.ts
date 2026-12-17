@@ -194,6 +194,8 @@ describe('transports', () => {
       const next = nextLink(firstPage) ?? expect.unreachable('The first page links no next page');
       const row = await prisma.transport.findUniqueOrThrow({
         where: { id: atRisk[SMALL_PAGE_SIZE - 1].id },
+        // Postgres writes search_text and refuses it in an insert.
+        omit: { search_text: true },
       });
       onTestFinished(async () => {
         await prisma.transport.upsert({ where: { id: row.id }, create: row, update: row });
