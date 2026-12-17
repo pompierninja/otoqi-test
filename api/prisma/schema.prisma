@@ -47,11 +47,15 @@ model Transport {
   status        TransportStatus
   scheduled_at  DateTime        @db.Timestamptz
   country       Country
+  /// Written by Postgres from the text fields, never by the API (D20)
+  search_text   String          @default(dbgenerated("((((((((search_key(id) || ' '::text) || search_key(vehicle_plate)) || ' '::text) || search_key(from_location)) || ' '::text) || search_key(to_location)) || ' '::text) || search_key(driver_name))"))
 
   // The list's default order, alone and under each filter; id breaks ties.
   @@index([scheduled_at, id])
   @@index([status, scheduled_at, id])
   @@index([country, scheduled_at, id])
+  // A word anywhere in the text, which a B-tree cannot find.
+  @@index([search_text(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("transports")
 }
 
