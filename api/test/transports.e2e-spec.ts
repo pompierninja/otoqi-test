@@ -13,11 +13,15 @@ import {
   TOTAL_COUNT_HEADER,
 } from '../src/common/pagination/pagination.constants.js';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { Prisma } from '../src/generated/prisma/client.js';
+import { Prisma, type Transport } from '../src/generated/prisma/client.js';
 import { Country, Role, TransportStatus } from '../src/generated/prisma/enums.js';
 import { Permission } from '../src/modules/authorization/permission.enum.js';
 import { rolesGranting } from '../src/modules/authorization/role-permissions.js';
-import { TRANSPORTS_ROUTE } from '../src/modules/transports/transports.constants.js';
+import { searchKeys } from '../src/modules/transports/search-key.js';
+import {
+  SEARCH_MAX_LENGTH,
+  TRANSPORTS_ROUTE,
+} from '../src/modules/transports/transports.constants.js';
 import { DEMO_USERS } from '../src/seed/demo-users.js';
 import { createTestApp } from './app.factory.js';
 import { BRIEF_DISTRIBUTION, BRIEF_TRANSPORT_COUNT } from './dataset.constants.js';
@@ -49,6 +53,16 @@ const NEXT_LINK = /^<([^>]+)>; rel="next"$/;
 const SMALL_PAGE_SIZE = 7;
 const HOST_HEADER = 'Host';
 const FOREIGN_HOST = 'attacker.example';
+
+// The date, the status and the country are filters or sorts, never searched.
+const SEARCHED_FIELDS = [
+  'id',
+  'vehicle_plate',
+  'from_location',
+  'to_location',
+  'driver_name',
+] as const satisfies readonly (keyof TransportJson)[];
+const SEARCH_COLUMN: keyof Transport = 'search_text';
 
 // ICU's en-US orders every value of the dataset as the database's en_US.utf8 collation does.
 const DATABASE_COLLATION = 'en-US';
@@ -233,6 +247,112 @@ describe('transports', () => {
     );
   });
 
+  it.each(['trp-001', 'vx658', '658-CS'])(
+    'finds a transport by a fragment of its id or plate, separators and case aside: %s',
+    async (q) => {
+      const [all, found] = await Promise.all([walked(), walked({ q })]);
+
+      expect(found).not.toHaveLength(0);
+      expect(found).toEqual(all.filter(matches(q)));
+    },
+  );
+
+  it('finds transports by a driver or a place, accents aside', async () => {
+    const [all, garcia, accented, hauptbahnhof] = await Promise.all([
+      walked(),
+      walked({ q: 'garcia' }),
+      walked({ q: 'García' }),
+      walked({ q: 'hauptbahnhof' }),
+    ]);
+
+    expect(garcia).not.toHaveLength(0);
+    expect(garcia).toEqual(all.filter(matches('garcia')));
+    expect(accented).toEqual(garcia);
+    expect(hauptbahnhof).not.toHaveLength(0);
+    expect(hauptbahnhof).toEqual(all.filter(matches('hauptbahnhof')));
+  });
+
+  it('matches every word, in any order', async () => {
+    const [all, found, reversed] = await Promise.all([
+      walked(),
+      walked({ q: 'muller schwabing' }),
+      walked({ q: 'schwabing muller' }),
+    ]);
+
+    expect(found).not.toHaveLength(0);
+    expect(found).toEqual(all.filter(matches('muller schwabing')));
+    expect(reversed).toEqual(found);
+  });
+
+  it('never matches a word across two fields', async () => {
+    const spanning = 'csbilbao';
+    const all = await walked();
+    expect(
+      all.map(({ vehicle_plate, from_location }) => fold(vehicle_plate + from_location)),
+    ).toContainEqual(expect.stringContaining(spanning));
+
+    const response = await list(viewerToken, { q: spanning });
+
+    expect(response.status).toBe(HttpStatus.OK);
+    expect(response.body).toEqual([]);
+    expect(response.get(TOTAL_COUNT_HEADER)).toBe(String(0));
+    expect(response.get(LINK_HEADER)).toBeUndefined();
+  });
+
+  it('combines the search with a filter, a sort and the pages', async () => {
+    const query = {
+      q: 'hauptbahnhof',
+      status: TransportStatus.Finish,
+      sort: 'driver_name',
+      order: Prisma.SortOrder.desc,
+      limit: SMALL_PAGE_SIZE,
+    } as const;
+    const expected = (await walked())
+      .filter((transport) => transport.status === query.status && matches(query.q)(transport))
+      .toSorted(inOrder(query.sort, query.order));
+    expect(expected.length).toBeGreaterThan(SMALL_PAGE_SIZE);
+
+    const pages = await walk(list(viewerToken, query));
+
+    expect(pages).toHaveLength(Math.ceil(expected.length / SMALL_PAGE_SIZE));
+    for (const page of pages) {
+      expect(page.get(TOTAL_COUNT_HEADER)).toBe(String(expected.length));
+    }
+    expect(pages.flatMap(({ body }) => body as TransportJson[])).toEqual(expected);
+  });
+
+  it.each([
+    { name: 'an empty q', query: { q: '' } },
+    { name: 'a blank q', query: { q: ' ' } },
+    { name: 'a percent sign', query: { q: '%' } },
+    { name: 'an underscore', query: { q: '_' } },
+    { name: 'a dash', query: { q: '-' } },
+    { name: 'a q over the maximum length', query: { q: 'a'.repeat(SEARCH_MAX_LENGTH + 1) } },
+    { name: 'a repeated q', query: { q: ['a', 'b'] } },
+  ])(
+    'rejects a blank, a sign-only, an over-long or a repeated q with 400: $name',
+    async ({ query }) => {
+      const response = await list(viewerToken, query);
+
+      expect(response.status).toBe(HttpStatus.BAD_REQUEST);
+      expect(response.body).toEqual({ error: ANY_STRING });
+    },
+  );
+
+  it('keeps search_text out of every response', async () => {
+    const [transport] = await listed();
+
+    const responses = await Promise.all([
+      list(viewerToken).expect(HttpStatus.OK),
+      list(viewerToken, { q: transport.id }).expect(HttpStatus.OK),
+      update(adminToken, transport.id, { status: transport.status }).expect(HttpStatus.OK),
+    ]);
+
+    for (const body of responses.flatMap(({ body }) => body as TransportJson | TransportJson[])) {
+      expect(body).not.toHaveProperty(SEARCH_COLUMN);
+    }
+  });
+
   it.each([
     { name: 'an unknown status', query: { status: 'atrisk' } },
     { name: 'an unknown country', query: { country: 'GB' } },
@@ -415,6 +535,18 @@ function inOrder(sort: keyof TransportJson, order: Prisma.SortOrder) {
   const direction = order === Prisma.SortOrder.asc ? 1 : -1;
   return (a: TransportJson, b: TransportJson) =>
     direction * (FIELD_ORDER[sort](a[sort], b[sort]) || FIELD_ORDER.id(a.id, b.id));
+}
+
+// The search's rule read in TypeScript, so each search's answer is checked against the dataset.
+function matches(q: string) {
+  const keys = searchKeys(q);
+  return (transport: TransportJson) =>
+    keys.every((key) => SEARCHED_FIELDS.some((field) => fold(transport[field]).includes(key)));
+}
+
+// search_key drops the spaces inside a field too, so its words run together.
+function fold(text: string): string {
+  return searchKeys(text).join('');
 }
 
 function nextLink(response: Response): string | undefined {

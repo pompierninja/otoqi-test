@@ -25,3 +25,5 @@ export const ENUM_ORDERS: Partial<Record<TransportField, readonly string[]>> = {
   status: Object.values(TransportStatus),
   country: Object.values(Country),
 };
+
+export const SEARCH_MAX_LENGTH = 64;

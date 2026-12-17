@@ -6,7 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API_ROOT, DOCS_JSON_PATH, DOCS_PATH } from '../src/app.constants.js';
 import { LINK_HEADER, TOTAL_COUNT_HEADER } from '../src/common/pagination/pagination.constants.js';
 import { AuthPath, REFRESH_COOKIE } from '../src/modules/auth/auth.constants.js';
+import type { ListTransportsQuery } from '../src/modules/transports/dto/list-transports.query.js';
 import {
+  SEARCH_MAX_LENGTH,
   TRANSPORT_ID_PARAM,
   TRANSPORTS_ROUTE,
 } from '../src/modules/transports/transports.constants.js';
@@ -38,6 +40,11 @@ const REFRESH_COOKIE_SCHEME = {
 const TRANSPORTS_PATH = `${API_ROOT}/${TRANSPORTS_ROUTE}`;
 // OpenAPI writes a path parameter in braces, where the route writes `:id`.
 const TRANSPORT_PATH = `${TRANSPORTS_PATH}/{${TRANSPORT_ID_PARAM}}`;
+const SEARCH_PARAMETER = {
+  name: 'q' satisfies keyof ListTransportsQuery,
+  in: 'query',
+  schema: { maxLength: SEARCH_MAX_LENGTH },
+};
 
 // Every route the controllers serve, named by the constants the controllers read.
 const ROUTES: { method: 'get' | 'post' | 'patch'; path: string }[] = [
@@ -81,6 +88,15 @@ describe('openapi', () => {
     expect(paths[TRANSPORTS_PATH]?.get?.responses[HttpStatus.OK]).toMatchObject({
       headers: { [TOTAL_COUNT_HEADER]: ANY_VALUE, [LINK_HEADER]: ANY_VALUE },
     });
+  });
+
+  it("documents the transport list's search with its maximum length", async () => {
+    const { paths } = await readDocument();
+    const search = paths[TRANSPORTS_PATH]?.get?.parameters?.find(
+      (parameter) => 'name' in parameter && parameter.name === SEARCH_PARAMETER.name,
+    );
+
+    expect(search).toMatchObject(SEARCH_PARAMETER);
   });
 
   it("serves Swagger UI and its scripts under helmet's CSP", async () => {
