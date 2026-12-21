@@ -26,6 +26,11 @@ search it, filter it, and, as an admin, update a transport right from the list._
 
 ## Live
 
+> [!NOTE]
+> **The live demo is shut down.** The technical test is over, so its GCP project is deleted:
+> the web app still loads, but signing in and the API links below no longer work. To
+> see it running, ask the author, or start it locally with the [quick start](#quick-start).
+
 |  |  |
 |---|---|
 | **Web app** | <https://otoqi-test.netlify.app> |
