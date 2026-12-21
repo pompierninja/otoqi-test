@@ -4,6 +4,12 @@ The API runs on Cloud Run in a GCP project of its own, described by Terraform in
 [`infra/`](../infra/), one file per concern, and the web app on Netlify. Every push to `main` deploys
 both.
 
+> [!NOTE]
+> **Shut down.** The technical test is over: the GCP project is deleted and the `deploy` job is
+> gone from [`ci.yml`](../.github/workflows/ci.yml). To deploy again, set up a new project as in
+> [First time](#first-time), then bring the job back from the commit
+> `ci: stop deploying the shut-down demo`.
+
 ## First time
 
 Done once by hand, outside Terraform:
